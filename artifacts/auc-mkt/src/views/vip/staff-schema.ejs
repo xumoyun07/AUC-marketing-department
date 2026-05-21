@@ -28,7 +28,7 @@
     <div class="form-group">
       <label class="form-label"><%= t('schema.field_type') %></label>
       <select id="newType" class="form-select">
-        <option value="text">text</option><option value="email">email</option><option value="tel">tel</option><option value="number">number</option><option value="date">date</option><option value="textarea">textarea</option><option value="select">select</option><option value="checkbox">checkbox</option>
+        <option value="text">text</option><option value="email">email</option><option value="tel">tel</option><option value="number">number</option><option value="date">date</option><option value="textarea">textarea</option><option value="select">select</option><option value="checkbox">checkbox</option><option value="photo">photo (image upload)</option><option value="document">document (PDF / DOCX / XLSX)</option>
       </select>
     </div>
     <div class="form-group">
@@ -79,9 +79,10 @@
 
       var typeSelect = document.createElement('select');
       typeSelect.className = 'form-select form-select-sm';
-      ['text','email','tel','number','date','textarea','select','checkbox'].forEach(function (t) {
+      ['text','email','tel','number','date','textarea','select','checkbox','photo','document'].forEach(function (t) {
         var opt = document.createElement('option');
-        opt.value = t; opt.textContent = t;
+        opt.value = t;
+        opt.textContent = t === 'photo' ? 'photo (image)' : t === 'document' ? 'document (PDF/DOCX/XLSX)' : t;
         if (field.type === t) opt.selected = true;
         typeSelect.appendChild(opt);
       });
