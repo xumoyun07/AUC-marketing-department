@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
 const { db } = require('../db');
-const { requireStaff, writeAudit } = require('../middleware/auth');
+const { requireStaff, requireVIP, writeAudit } = require('../middleware/auth');
 const { getSchema } = require('../lib/formSchema');
 const { exportAll, exportFiltered, exportSelected, exportSingle, getFilteredStudentIds } = require('../lib/export');
 const { parseAndValidate, importValidRows } = require('../lib/csv');
@@ -337,7 +337,7 @@ router.post('/students/:id', requireStaff, uploadPhoto.single('photo'), (req, re
 });
 
 // ── Delete ──
-router.post('/students/:id/delete', requireStaff, (req, res) => {
+router.post('/students/:id/delete', requireVIP, (req, res) => {
   const lang = req.session.lang || 'en';
   const id = parseInt(req.params.id);
   const student = db.prepare('SELECT * FROM students WHERE id = ?').get(id);
