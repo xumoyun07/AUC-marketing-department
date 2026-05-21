@@ -1,8 +1,8 @@
 <div class="page-header">
   <h2><%= t('schema.title_staff') %></h2>
   <div class="page-header-actions">
-    <button type="button" class="btn btn-secondary" onclick="showAddFieldForm()"><%= t('schema.add_field') %></button>
-    <button type="button" class="btn btn-primary" onclick="saveSchema()"><%= t('common.save') %></button>
+    <button type="button" id="btnShowAddField" class="btn btn-secondary"><%= t('schema.add_field') %></button>
+    <button type="button" id="btnSaveSchema" class="btn btn-primary"><%= t('common.save') %></button>
   </div>
 </div>
 
@@ -15,7 +15,7 @@
   <div class="card-body">
     <div class="form-group">
       <label class="form-label"><%= t('schema.field_label_en') %> *</label>
-      <input type="text" id="newLabelEn" class="form-input" oninput="autoKey()">
+      <input type="text" id="newLabelEn" class="form-input">
     </div>
     <div class="form-group">
       <label class="form-label"><%= t('schema.field_label_ms') %> *</label>
@@ -35,46 +35,149 @@
       <label style="cursor:pointer;display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="newRequired"> <%= t('schema.field_required') %></label>
     </div>
     <div class="form-actions">
-      <button type="button" class="btn btn-primary" onclick="addField()">Add to Schema</button>
-      <button type="button" class="btn btn-ghost" onclick="document.getElementById('addFieldForm').style.display='none'"><%= t('common.cancel') %></button>
+      <button type="button" id="btnAddField" class="btn btn-primary">Add to Schema</button>
+      <button type="button" id="btnCancelField" class="btn btn-ghost"><%= t('common.cancel') %></button>
     </div>
   </div>
 </div>
 
 <script>
-let schema = <%- JSON.stringify(schema) %>;
-function render() {
-  const list = document.getElementById('schema-list');
-  list.innerHTML = '';
-  schema.forEach((field, i) => {
-    const card = document.createElement('div');
-    card.className = 'schema-field-card card';
-    card.draggable = true;
-    card.dataset.index = i;
-    card.innerHTML = `
-      <div class="card-body" style="display:flex;align-items:center;gap:1rem;padding:.75rem 1rem">
-        <span class="drag-handle">⠿</span>
-        <div style="flex:1;display:grid;grid-template-columns:1fr 1fr auto auto auto;gap:.5rem;align-items:center">
-          <input type="text" value="${esc(field.label_en)}" class="form-input form-input-sm" onchange="schema[${i}].label_en=this.value">
-          <input type="text" value="${esc(field.label_ms)}" class="form-input form-input-sm" onchange="schema[${i}].label_ms=this.value">
-          <code class="tag">${esc(field.key)}</code>
-          <select class="form-select form-select-sm" onchange="schema[${i}].type=this.value">
-            ${['text','email','tel','number','date','textarea','select','checkbox'].map(t => `<option value="${t}" ${field.type===t?'selected':''}>${t}</option>`).join('')}
-          </select>
-          <label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${field.required?'checked':''} onchange="schema[${i}].required=this.checked"> Req</label>
-        </div>
-        <button type="button" class="btn btn-danger btn-sm" onclick="removeField(${i})">✕</button>
-      </div>`;
-    setupDrag(card, i);
-    list.appendChild(card);
-  });
-}
-function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
-function setupDrag(card,i){card.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',i);card.classList.add('dragging');});card.addEventListener('dragend',()=>card.classList.remove('dragging'));card.addEventListener('dragover',e=>{e.preventDefault();card.classList.add('drag-over');});card.addEventListener('dragleave',()=>card.classList.remove('drag-over'));card.addEventListener('drop',e=>{e.preventDefault();card.classList.remove('drag-over');const from=parseInt(e.dataTransfer.getData('text/plain'));const to=i;if(from!==to){const item=schema.splice(from,1)[0];schema.splice(to,0,item);schema.forEach((f,idx)=>f.order=idx+1);render();}});}
-function removeField(i){if(!confirm('Remove this field?'))return;schema.splice(i,1);schema.forEach((f,idx)=>f.order=idx+1);render();}
-function showAddFieldForm(){document.getElementById('addFieldForm').style.display='';}
-function autoKey(){const val=document.getElementById('newLabelEn').value.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');document.getElementById('newKey').value=val;}
-function addField(){const labelEn=document.getElementById('newLabelEn').value.trim();const labelMs=document.getElementById('newLabelMs').value.trim();const key=document.getElementById('newKey').value.trim();const type=document.getElementById('newType').value;const required=document.getElementById('newRequired').checked;if(!labelEn||!key)return alert('Required.');if(!/^[a-z0-9_]+$/.test(key))return alert('Key must be lowercase letters, numbers, underscores.');if(schema.some(f=>f.key===key))return alert('Key exists.');schema.push({key,label_en:labelEn,label_ms:labelMs||labelEn,type,required,order:schema.length+1});document.getElementById('addFieldForm').style.display='none';document.getElementById('newLabelEn').value='';document.getElementById('newLabelMs').value='';document.getElementById('newKey').value='';document.getElementById('newRequired').checked=false;render();}
-async function saveSchema(){schema.forEach((f,i)=>f.order=i+1);const res=await fetch('/vip/schema/staff',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':'<%= csrf %>'},body:JSON.stringify(schema)});window.location.href='/vip/schema/staff';}
-render();
+(function () {
+  var schema = <%- JSON.stringify(schema) %>;
+
+  function render() {
+    var list = document.getElementById('schema-list');
+    list.innerHTML = '';
+    schema.forEach(function (field, i) {
+      var card = document.createElement('div');
+      card.className = 'schema-field-card card';
+      card.draggable = true;
+      card.dataset.index = i;
+
+      var body = document.createElement('div');
+      body.className = 'card-body';
+      body.style.cssText = 'display:flex;align-items:center;gap:1rem;padding:.75rem 1rem';
+
+      var handle = document.createElement('span');
+      handle.className = 'drag-handle'; handle.textContent = '⠿';
+
+      var grid = document.createElement('div');
+      grid.style.cssText = 'flex:1;display:grid;grid-template-columns:1fr 1fr auto auto auto;gap:.5rem;align-items:center';
+
+      var inEn = document.createElement('input');
+      inEn.type = 'text'; inEn.value = field.label_en || '';
+      inEn.className = 'form-input form-input-sm';
+      inEn.addEventListener('change', function () { schema[i].label_en = this.value; });
+
+      var inMs = document.createElement('input');
+      inMs.type = 'text'; inMs.value = field.label_ms || '';
+      inMs.className = 'form-input form-input-sm';
+      inMs.addEventListener('change', function () { schema[i].label_ms = this.value; });
+
+      var keyCode = document.createElement('code');
+      keyCode.className = 'tag'; keyCode.textContent = field.key;
+
+      var typeSelect = document.createElement('select');
+      typeSelect.className = 'form-select form-select-sm';
+      ['text','email','tel','number','date','textarea','select','checkbox'].forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = t; opt.textContent = t;
+        if (field.type === t) opt.selected = true;
+        typeSelect.appendChild(opt);
+      });
+      typeSelect.addEventListener('change', function () { schema[i].type = this.value; });
+
+      var reqLabel = document.createElement('label');
+      reqLabel.style.cssText = 'cursor:pointer;white-space:nowrap';
+      var reqCb = document.createElement('input');
+      reqCb.type = 'checkbox'; reqCb.checked = !!field.required;
+      reqCb.addEventListener('change', function () { schema[i].required = this.checked; });
+      reqLabel.appendChild(reqCb);
+      reqLabel.appendChild(document.createTextNode(' Req'));
+
+      grid.appendChild(inEn); grid.appendChild(inMs); grid.appendChild(keyCode);
+      grid.appendChild(typeSelect); grid.appendChild(reqLabel);
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button'; removeBtn.className = 'btn btn-danger btn-sm';
+      removeBtn.textContent = '✕';
+      removeBtn.addEventListener('click', function () { removeField(i); });
+
+      body.appendChild(handle); body.appendChild(grid); body.appendChild(removeBtn);
+      card.appendChild(body);
+      setupDrag(card, i);
+      list.appendChild(card);
+    });
+  }
+
+  function setupDrag(card, i) {
+    card.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', i); card.classList.add('dragging'); });
+    card.addEventListener('dragend', function () { card.classList.remove('dragging'); });
+    card.addEventListener('dragover', function (e) { e.preventDefault(); card.classList.add('drag-over'); });
+    card.addEventListener('dragleave', function () { card.classList.remove('drag-over'); });
+    card.addEventListener('drop', function (e) {
+      e.preventDefault(); card.classList.remove('drag-over');
+      var from = parseInt(e.dataTransfer.getData('text/plain')), to = i;
+      if (from !== to) {
+        var item = schema.splice(from, 1)[0];
+        schema.splice(to, 0, item);
+        schema.forEach(function (f, idx) { f.order = idx + 1; });
+        render();
+      }
+    });
+  }
+
+  function removeField(i) {
+    if (!confirm('Remove this field?')) return;
+    schema.splice(i, 1);
+    schema.forEach(function (f, idx) { f.order = idx + 1; });
+    render();
+  }
+
+  function showAddFieldForm() { document.getElementById('addFieldForm').style.display = ''; }
+  function hideAddFieldForm() { document.getElementById('addFieldForm').style.display = 'none'; }
+
+  function autoKey() {
+    var val = document.getElementById('newLabelEn').value
+      .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    document.getElementById('newKey').value = val;
+  }
+
+  function addField() {
+    var labelEn = document.getElementById('newLabelEn').value.trim();
+    var labelMs = document.getElementById('newLabelMs').value.trim();
+    var key     = document.getElementById('newKey').value.trim();
+    var type    = document.getElementById('newType').value;
+    var required = document.getElementById('newRequired').checked;
+    if (!labelEn || !key) return alert('Required.');
+    if (!/^[a-z0-9_]+$/.test(key)) return alert('Key must be lowercase letters, numbers, underscores.');
+    if (schema.some(function (f) { return f.key === key; })) return alert('Key exists.');
+    schema.push({ key: key, label_en: labelEn, label_ms: labelMs || labelEn, type: type, required: required, order: schema.length + 1 });
+    hideAddFieldForm();
+    document.getElementById('newLabelEn').value = '';
+    document.getElementById('newLabelMs').value = '';
+    document.getElementById('newKey').value = '';
+    document.getElementById('newRequired').checked = false;
+    render();
+  }
+
+  async function saveSchema() {
+    schema.forEach(function (f, i) { f.order = i + 1; });
+    await fetch('/vip/schema/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '<%= csrf %>' },
+      body: JSON.stringify(schema)
+    });
+    window.location.href = '/vip/schema/staff';
+  }
+
+  // Wire up static buttons
+  document.getElementById('btnShowAddField').addEventListener('click', showAddFieldForm);
+  document.getElementById('btnSaveSchema').addEventListener('click', saveSchema);
+  document.getElementById('btnAddField').addEventListener('click', addField);
+  document.getElementById('btnCancelField').addEventListener('click', hideAddFieldForm);
+  document.getElementById('newLabelEn').addEventListener('input', autoKey);
+
+  render();
+}());
 </script>
