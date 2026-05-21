@@ -25,6 +25,7 @@
   <% } %>
 
   <nav class="sidebar-nav">
+    <% if (user) { %>
     <div class="nav-section-label">MAIN</div>
     <a href="/students" class="nav-link <%= currentPath.startsWith('/students') ? 'active' : '' %>">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -35,7 +36,7 @@
       <%= t('nav.analytics') %>
     </a>
 
-    <% if (user && user.role === 'vip') { %>
+    <% if (user.role === 'vip') { %>
     <div class="nav-section-label" style="margin-top:1rem">VIP</div>
     <a href="/vip/staff" class="nav-link <%= currentPath.startsWith('/vip/staff') ? 'active' : '' %>">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -71,6 +72,7 @@
         <%= t('nav.logout') %>
       </button>
     </form>
+  <% } %>
   </nav>
 </aside>
 <div class="sidebar-overlay" id="sidebarOverlay"></div>

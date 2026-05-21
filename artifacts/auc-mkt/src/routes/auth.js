@@ -9,7 +9,7 @@ const router = express.Router();
 router.get('/login', (req, res) => {
   if (req.session.userId) return res.redirect('/students');
   const inactive = req.query.inactive === '1';
-  res.renderPage('auth/login', { title: 'Sign In', inactive });
+  res.renderPage('auth/login', { layout: false, title: 'Sign In', inactive });
 });
 
 router.post('/login', loginLimiter, async (req, res) => {
