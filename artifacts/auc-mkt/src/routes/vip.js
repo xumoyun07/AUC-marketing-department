@@ -8,6 +8,36 @@ const { db } = require('../db');
 const { requireVIP, writeAudit } = require('../middleware/auth');
 const { getSchema, saveSchema } = require('../lib/formSchema');
 const { t } = require('../i18n');
+const { verifyCsrf } = require('../lib/security');
+
+const ACTION_LABELS = {
+  student_add: 'Add Student',
+  student_edit: 'Edit Student',
+  student_delete: 'Delete Student',
+  student_import: 'Import Students',
+  export_all: 'Export All',
+  export_filtered: 'Export Filtered',
+  export_selected: 'Export Selected',
+  export_single: 'Export Single',
+  staff_add: 'Add Staff',
+  staff_edit: 'Edit Staff',
+  staff_delete: 'Delete Staff',
+  staff_toggle: 'Toggle Staff Status',
+  schema_student_update: 'Update Student Schema',
+  schema_staff_update: 'Update Staff Schema',
+  settings_update: 'Update Settings',
+  vip_access_denied: 'Unauthorized Access Attempt',
+};
+
+const ACTION_BADGE = {
+  student_add: 'success', staff_add: 'success',
+  student_edit: 'info', staff_edit: 'info',
+  schema_student_update: 'info', schema_staff_update: 'info', settings_update: 'info',
+  student_delete: 'danger', staff_delete: 'danger', vip_access_denied: 'danger',
+  student_import: 'warning', export_all: 'warning', export_filtered: 'warning',
+  export_selected: 'warning', export_single: 'warning',
+  staff_toggle: 'muted',
+};
 
 const router = express.Router();
 
@@ -61,6 +91,7 @@ router.get('/vip/staff/add', requireVIP, (req, res) => {
 });
 
 router.post('/vip/staff', requireVIP, uploadPhoto.single('photo'), async (req, res) => {
+  if (!verifyCsrf(req, res)) return;
   const lang = req.session.lang || 'en';
   const schema = getSchema('staff');
   const { password, confirm_password, active } = req.body;
@@ -137,6 +168,7 @@ router.get('/vip/staff/:id/edit', requireVIP, (req, res) => {
 });
 
 router.post('/vip/staff/:id', requireVIP, uploadPhoto.single('photo'), async (req, res) => {
+  if (!verifyCsrf(req, res)) return;
   const lang = req.session.lang || 'en';
   const id = parseInt(req.params.id);
   if (id === 1) return res.status(403).renderPage('403', { title: 'Forbidden' });
@@ -307,6 +339,74 @@ router.post('/vip/settings', requireVIP, (req, res) => {
   writeAudit(req, 'settings_update', 'settings', null, null);
   req.flashMsg('success', t(lang, 'settings.saved'));
   res.redirect('/vip/settings');
+});
+
+// ── Audit Log ──
+router.get('/vip/audit-log', requireVIP, (req, res) => {
+  const { q, date_from, date_to, page = '1', per_page = '25' } = req.query;
+  const userIds = [].concat(req.query['user_ids[]'] || []).filter(Boolean);
+  const actions  = [].concat(req.query['actions[]']  || []).filter(Boolean);
+
+  const perPage = [10, 25, 50, 100].includes(parseInt(per_page)) ? parseInt(per_page) : 25;
+  const pageNum = Math.max(1, parseInt(page) || 1);
+  const offset  = (pageNum - 1) * perPage;
+
+  const conditions = [];
+  const params = [];
+
+  if (userIds.length > 0) {
+    conditions.push(`a.user_id IN (${userIds.map(() => '?').join(',')})`);
+    params.push(...userIds.map(Number));
+  }
+  if (actions.length > 0) {
+    conditions.push(`a.action IN (${actions.map(() => '?').join(',')})`);
+    params.push(...actions);
+  }
+  if (date_from) { conditions.push(`date(a.created_at) >= ?`); params.push(date_from); }
+  if (date_to)   { conditions.push(`date(a.created_at) <= ?`); params.push(date_to); }
+  if (q) {
+    const qLike = `%${q.toLowerCase()}%`;
+    conditions.push(`(LOWER(COALESCE(a.user_name,'')) LIKE ? OR LOWER(a.action) LIKE ? OR LOWER(COALESCE(a.detail,'')) LIKE ? OR LOWER(COALESCE(a.entity,'')) LIKE ? OR CAST(a.id AS TEXT) LIKE ?)`);
+    params.push(qLike, qLike, qLike, qLike, `%${q}%`);
+  }
+
+  const whereClause = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
+
+  const countRow = db.prepare(`SELECT COUNT(*) as cnt FROM audit_log a ${whereClause}`).get(...params);
+  const total = (countRow && countRow.cnt) || 0;
+  const totalPages = Math.ceil(total / perPage) || 1;
+
+  const logs = db.prepare(`
+    SELECT a.*, u.photo as user_photo, u.role as user_role
+    FROM audit_log a
+    LEFT JOIN users u ON a.user_id = u.id
+    ${whereClause}
+    ORDER BY a.created_at DESC
+    LIMIT ? OFFSET ?
+  `).all(...params, perPage, offset);
+
+  const allUsers = db.prepare('SELECT id, name, email, role FROM users ORDER BY name').all();
+  const hasFilters = userIds.length > 0 || actions.length > 0 || date_from || date_to || q;
+
+  res.renderPage('vip/audit-log', {
+    title: 'Audit Log',
+    logs,
+    allUsers,
+    ACTION_LABELS,
+    ACTION_BADGE,
+    total,
+    totalPages,
+    pageNum,
+    perPage,
+    fromRow: total > 0 ? offset + 1 : 0,
+    toRow: Math.min(offset + perPage, total),
+    q: q || '',
+    userIds,
+    actions,
+    date_from: date_from || '',
+    date_to:   date_to   || '',
+    hasFilters,
+  });
 });
 
 module.exports = router;

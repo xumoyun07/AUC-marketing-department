@@ -26,6 +26,11 @@ function loadUser(req, res, next) {
 function requireVIP(req, res, next) {
   loadUser(req, res, () => {
     if (!req.user || req.user.role !== 'vip') {
+      try {
+        db.prepare(`INSERT INTO audit_log (user_id, user_name, action, entity, entity_id, detail, ip, created_at)
+          VALUES (?, ?, 'vip_access_denied', 'vip', NULL, ?, ?, datetime('now'))`)
+          .run(req.user?.id || null, req.user?.name || null, req.path, req.ip || null);
+      } catch {}
       return res.status(403).renderPage('403', { title: '403 Forbidden' });
     }
     next();

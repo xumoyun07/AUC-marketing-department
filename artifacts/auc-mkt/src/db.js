@@ -198,6 +198,17 @@ function initSchema() {
     )
   `);
 
+  // Performance indexes for audit_log filtering/search
+  const safeIndexes = [
+    'CREATE INDEX IF NOT EXISTS idx_audit_user_id   ON audit_log(user_id)',
+    'CREATE INDEX IF NOT EXISTS idx_audit_action    ON audit_log(action)',
+    'CREATE INDEX IF NOT EXISTS idx_audit_created_at ON audit_log(created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_audit_entity    ON audit_log(entity)',
+  ];
+  for (const sql of safeIndexes) {
+    try { db.run(sql); } catch {}
+  }
+
   // Safe column additions (ignore errors if column already exists)
   const safeAlters = [
     "ALTER TABLE users ADD COLUMN photo TEXT",
