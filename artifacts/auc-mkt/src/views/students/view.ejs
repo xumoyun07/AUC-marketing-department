@@ -4,7 +4,7 @@
     <a href="/students/<%= student.id %>/edit" class="btn btn-secondary"><%= t('common.edit') %></a>
     <a href="/students/<%= student.id %>/export" class="btn btn-secondary">Export Excel</a>
     <% if (user.role === 'vip') { %>
-    <form method="POST" action="/students/<%= student.id %>/delete" style="display:inline" onsubmit="return confirm('<%= t('common.confirm_delete') %>')">
+    <form method="POST" action="/students/<%= student.id %>/delete" style="display:inline" data-confirm="<%= t('common.confirm_delete') %>">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <button type="submit" class="btn btn-danger"><%= t('common.delete') %></button>
     </form>
