@@ -10,7 +10,6 @@
 .filter-presets button:hover { background:var(--color-primary); color:white; border-color:var(--color-primary); }
 .filter-actions { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-top:.25rem; }
 
-/* Custom multi-select dropdown */
 .ms-wrap { position:relative; user-select:none; }
 .ms-toggle { display:flex; align-items:center; justify-content:space-between; padding:.45rem .75rem; border:1px solid var(--color-border); border-radius:var(--radius); background:var(--color-surface); cursor:pointer; font-size:.875rem; color:var(--color-text); gap:.5rem; white-space:nowrap; overflow:hidden; }
 .ms-toggle:hover { border-color:var(--color-primary); }
@@ -28,7 +27,6 @@
 .ms-option-initials { width:22px; height:22px; border-radius:50%; background:var(--color-primary); color:white; font-size:.65rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
 .ms-empty { padding:.75rem; font-size:.82rem; color:var(--color-text-muted); text-align:center; }
 
-/* Log table */
 .log-table { font-size:.84rem; }
 .log-table th { white-space:nowrap; font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-muted); }
 .log-id { font-family:monospace; font-size:.78rem; color:var(--color-text-muted); }
@@ -38,7 +36,7 @@
 .log-user-info { display:flex; flex-direction:column; line-height:1.2; }
 .log-user-name { font-weight:500; font-size:.83rem; }
 .log-user-role { font-size:.7rem; color:var(--color-text-muted); }
-.log-detail { max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text-muted); font-size:.8rem; }
+.log-detail-cell { max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text-muted); font-size:.8rem; }
 .log-ip { font-family:monospace; font-size:.75rem; color:var(--color-text-muted); }
 .log-time { white-space:nowrap; font-size:.8rem; }
 .log-entity { font-size:.78rem; background:var(--color-bg); padding:.15rem .4rem; border-radius:4px; border:1px solid var(--color-border); color:var(--color-text-muted); white-space:nowrap; }
@@ -46,7 +44,7 @@
 
 @media (max-width:768px) {
   .filter-group { min-width:140px; }
-  .log-detail, .log-ip { display:none; }
+  .log-detail-cell, .log-ip { display:none; }
 }
 </style>
 
@@ -61,7 +59,6 @@
   </div>
 </div>
 
-<!-- Filters -->
 <form id="auditForm" method="GET" action="/vip/audit-log">
   <div class="card" style="margin-bottom:1.25rem">
     <div class="card-body">
@@ -86,7 +83,7 @@
           <div class="filter-group">
             <label><%= t('audit.filter_users') %></label>
             <div class="ms-wrap" id="msUsers">
-              <div class="ms-toggle" onclick="toggleMs('msUsers')">
+              <div class="ms-toggle" id="msUsersToggle" tabindex="0" role="button">
                 <span class="ms-toggle-label" id="msUsersLabel">
                   <% if (userIds.length === 0) { %><%= t('audit.all_users') %>
                   <% } else { %><%= userIds.length %> <%= t('audit.users_selected') %><% } %>
@@ -94,19 +91,21 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
               </div>
               <div class="ms-dropdown" id="msUsersDropdown" hidden>
-                <div class="ms-search"><input type="text" placeholder="<%= t('audit.search_users') %>..." oninput="filterMs('msUsers', this.value)"></div>
+                <div class="ms-search">
+                  <input type="text" id="msUsersSearch" placeholder="<%= t('audit.search_users') %>...">
+                </div>
                 <div class="ms-options" id="msUsersOptions">
                   <% for (const u of allUsers) { %>
                   <label class="ms-option" data-label="<%= (u.name + ' ' + u.email).toLowerCase() %>">
                     <input type="checkbox" name="user_ids[]" value="<%= u.id %>"
-                      <%= userIds.includes(String(u.id)) ? 'checked' : '' %>
-                      onchange="updateMsLabel('msUsers')">
+                      data-ms="msUsers"
+                      <%= userIds.includes(String(u.id)) ? 'checked' : '' %>>
                     <% if (u.photo) { %>
                       <img src="<%= u.photo %>" alt="<%= u.name %>" class="ms-option-avatar">
                     <% } else { %>
                       <div class="ms-option-initials"><%= u.name.slice(0,2).toUpperCase() %></div>
                     <% } %>
-                    <span><strong><%= u.name %></strong> &nbsp;<span style="color:var(--color-text-muted);font-size:.78rem"><%= u.email %></span> <span class="badge badge-<%= u.role === 'vip' ? 'danger' : 'info' %>" style="font-size:.65rem"><%= u.role.toUpperCase() %></span></span>
+                    <span><strong><%= u.name %></strong>&nbsp;<span style="color:var(--color-text-muted);font-size:.78rem"><%= u.email %></span> <span class="badge badge-<%= u.role === 'vip' ? 'danger' : 'info' %>" style="font-size:.65rem"><%= u.role.toUpperCase() %></span></span>
                   </label>
                   <% } %>
                 </div>
@@ -118,7 +117,7 @@
           <div class="filter-group">
             <label><%= t('audit.filter_actions') %></label>
             <div class="ms-wrap" id="msActions">
-              <div class="ms-toggle" onclick="toggleMs('msActions')">
+              <div class="ms-toggle" id="msActionsToggle" tabindex="0" role="button">
                 <span class="ms-toggle-label" id="msActionsLabel">
                   <% if (actions.length === 0) { %><%= t('audit.all_actions') %>
                   <% } else { %><%= actions.length %> <%= t('audit.actions_selected') %><% } %>
@@ -130,8 +129,8 @@
                   <% for (const [key, label] of Object.entries(ACTION_LABELS)) { %>
                   <label class="ms-option" data-label="<%= label.toLowerCase() %>">
                     <input type="checkbox" name="actions[]" value="<%= key %>"
-                      <%= actions.includes(key) ? 'checked' : '' %>
-                      onchange="updateMsLabel('msActions')">
+                      data-ms="msActions"
+                      <%= actions.includes(key) ? 'checked' : '' %>>
                     <span class="badge badge-<%= ACTION_BADGE[key] || 'muted' %>" style="font-size:.72rem"><%= label %></span>
                   </label>
                   <% } %>
@@ -155,7 +154,7 @@
           <!-- Rows per page -->
           <div class="filter-group" style="min-width:120px;max-width:130px">
             <label for="perPageSelect"><%= t('common.rows_per_page') %></label>
-            <select id="perPageSelect" name="per_page" onchange="document.getElementById('auditForm').submit()">
+            <select id="perPageSelect" name="per_page">
               <% for (const n of [10, 25, 50, 100]) { %>
                 <option value="<%= n %>" <%= perPage === n ? 'selected' : '' %>><%= n %></option>
               <% } %>
@@ -163,15 +162,15 @@
           </div>
         </div>
 
-        <!-- Row 3: Date presets + buttons -->
+        <!-- Row 3: Date presets + apply/reset -->
         <div class="audit-filters-row" style="align-items:center">
           <div>
             <div style="font-size:.72rem;font-weight:600;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.3rem"><%= t('audit.quick_range') %></div>
             <div class="filter-presets">
-              <button type="button" onclick="setPreset('today')"><%= t('audit.preset_today') %></button>
-              <button type="button" onclick="setPreset('yesterday')"><%= t('audit.preset_yesterday') %></button>
-              <button type="button" onclick="setPreset('week')"><%= t('audit.preset_week') %></button>
-              <button type="button" onclick="setPreset('month')"><%= t('audit.preset_month') %></button>
+              <button type="button" data-preset="today"><%= t('audit.preset_today') %></button>
+              <button type="button" data-preset="yesterday"><%= t('audit.preset_yesterday') %></button>
+              <button type="button" data-preset="week"><%= t('audit.preset_week') %></button>
+              <button type="button" data-preset="month"><%= t('audit.preset_month') %></button>
             </div>
           </div>
           <div class="filter-actions">
@@ -185,8 +184,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Preserve page when filters are applied via select changes -->
   <input type="hidden" name="page" value="1">
 </form>
 
@@ -215,8 +212,8 @@
           <th style="width:160px"><%= t('audit.col_user') %></th>
           <th><%= t('audit.col_action') %></th>
           <th><%= t('audit.col_entity') %></th>
-          <th class="log-detail-col"><%= t('audit.col_detail') %></th>
-          <th class="log-ip-col"><%= t('audit.col_ip') %></th>
+          <th><%= t('audit.col_detail') %></th>
+          <th><%= t('audit.col_ip') %></th>
           <th><%= t('audit.col_time') %></th>
         </tr>
       </thead>
@@ -227,7 +224,7 @@
           <td>
             <div class="log-user">
               <% if (log.user_photo) { %>
-                <img src="<%= log.user_photo %>" alt="<%= log.user_name || '' %>" class="log-user img">
+                <img src="<%= log.user_photo %>" alt="<%= log.user_name || '' %>">
               <% } else if (log.user_name) { %>
                 <div class="log-avatar"><%= log.user_name.slice(0,2).toUpperCase() %></div>
               <% } else { %>
@@ -253,11 +250,11 @@
             <span style="color:var(--color-text-muted)">—</span>
             <% } %>
           </td>
-          <td class="log-detail" title="<%= log.detail || '' %>"><%= log.detail || '—' %></td>
+          <td class="log-detail-cell" title="<%= log.detail || '' %>"><%= log.detail || '—' %></td>
           <td class="log-ip"><%= log.ip || '—' %></td>
           <td class="log-time">
             <% if (log.created_at) { %>
-            <span title="<%= log.created_at %>"><%= log.created_at.slice(0,16).replace('T', ' ') %></span>
+            <span title="<%= log.created_at %>"><%= log.created_at.slice(0,16).replace('T',' ') %></span>
             <% } else { %>—<% } %>
           </td>
         </tr>
@@ -283,121 +280,150 @@
       base.set('page', p);
       return '/vip/audit-log?' + base.toString();
     }
-  %>
-  <a href="<%= pageUrl(1) %>" class="btn btn-ghost btn-sm <%= pageNum === 1 ? 'disabled' : '' %>">&laquo;</a>
-  <a href="<%= pageUrl(Math.max(1, pageNum - 1)) %>" class="btn btn-ghost btn-sm <%= pageNum === 1 ? 'disabled' : '' %>">&lsaquo;</a>
-  <%
     const startPage = Math.max(1, pageNum - 2);
     const endPage   = Math.min(totalPages, pageNum + 2);
   %>
+  <a href="<%= pageUrl(1) %>" class="btn btn-ghost btn-sm <%= pageNum === 1 ? 'disabled' : '' %>">&laquo;</a>
+  <a href="<%= pageUrl(Math.max(1, pageNum - 1)) %>" class="btn btn-ghost btn-sm <%= pageNum === 1 ? 'disabled' : '' %>">&lsaquo;</a>
   <% for (let p = startPage; p <= endPage; p++) { %>
   <a href="<%= pageUrl(p) %>" class="btn btn-sm <%= p === pageNum ? 'btn-primary' : 'btn-ghost' %>"><%= p %></a>
   <% } %>
   <a href="<%= pageUrl(Math.min(totalPages, pageNum + 1)) %>" class="btn btn-ghost btn-sm <%= pageNum === totalPages ? 'disabled' : '' %>">&rsaquo;</a>
   <a href="<%= pageUrl(totalPages) %>" class="btn btn-ghost btn-sm <%= pageNum === totalPages ? 'disabled' : '' %>">&raquo;</a>
-  <span style="margin-left:.5rem;font-size:.82rem;color:var(--color-text-muted)">
-    <%= pageNum %> / <%= totalPages %>
-  </span>
+  <span style="margin-left:.5rem;font-size:.82rem;color:var(--color-text-muted)"><%= pageNum %> / <%= totalPages %></span>
 </div>
 <% } %>
 
 <script>
 (function () {
+  const form        = document.getElementById('auditForm');
+  const searchInput = document.getElementById('auditSearch');
+  const perPageSel  = document.getElementById('perPageSelect');
+  const dateFrom    = document.getElementById('dateFrom');
+  const dateTo      = document.getElementById('dateTo');
+
+  const ALL_USERS_LABEL   = '<%= t('audit.all_users') %>';
+  const ALL_ACTIONS_LABEL = '<%= t('audit.all_actions') %>';
+  const USERS_SUFFIX      = '<%= t('audit.users_selected') %>';
+  const ACTIONS_SUFFIX    = '<%= t('audit.actions_selected') %>';
+
   // ── Search debounce ──
   let searchTimer;
-  const searchInput = document.getElementById('auditSearch');
-  if (searchInput) {
-    searchInput.addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        document.getElementById('auditForm').submit();
-      }, 300);
-    });
-  }
+  searchInput.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { form.submit(); }, 300);
+  });
+
+  // ── Per-page auto-submit ──
+  perPageSel.addEventListener('change', function () { form.submit(); });
 
   // ── Date presets ──
-  window.setPreset = function (preset) {
-    const now  = new Date();
-    const pad  = n => String(n).padStart(2, '0');
-    const ymd  = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-    let from, to;
-    switch (preset) {
-      case 'today':
-        from = to = ymd(now); break;
-      case 'yesterday': {
-        const y = new Date(now); y.setDate(y.getDate() - 1);
-        from = to = ymd(y); break;
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  document.querySelectorAll('[data-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const now = new Date();
+      var from, to;
+      switch (btn.dataset.preset) {
+        case 'today':
+          from = to = ymd(now); break;
+        case 'yesterday': {
+          var y = new Date(now); y.setDate(y.getDate() - 1);
+          from = to = ymd(y); break;
+        }
+        case 'week': {
+          var w = new Date(now); w.setDate(w.getDate() - 6);
+          from = ymd(w); to = ymd(now); break;
+        }
+        case 'month': {
+          var m = new Date(now); m.setDate(m.getDate() - 29);
+          from = ymd(m); to = ymd(now); break;
+        }
       }
-      case 'week': {
-        const w = new Date(now); w.setDate(w.getDate() - 6);
-        from = ymd(w); to = ymd(now); break;
-      }
-      case 'month': {
-        const m = new Date(now); m.setDate(m.getDate() - 29);
-        from = ymd(m); to = ymd(now); break;
-      }
-    }
-    document.getElementById('dateFrom').value = from;
-    document.getElementById('dateTo').value   = to;
-    document.getElementById('auditForm').submit();
-  };
+      dateFrom.value = from;
+      dateTo.value   = to;
+      form.submit();
+    });
+  });
 
   // ── Custom multi-select ──
-  window.toggleMs = function (id) {
-    const wrap     = document.getElementById(id);
-    const dropdown = document.getElementById(id + 'Dropdown');
-    const isOpen   = !dropdown.hidden;
-    closeAllMs();
-    if (!isOpen) {
-      dropdown.hidden = false;
-      wrap.classList.add('open');
-    }
-  };
-
   function closeAllMs() {
-    document.querySelectorAll('.ms-wrap').forEach(w => {
+    document.querySelectorAll('.ms-wrap.open').forEach(function (w) {
       w.classList.remove('open');
-      const dd = w.querySelector('.ms-dropdown');
+      var dd = w.querySelector('.ms-dropdown');
       if (dd) dd.hidden = true;
     });
   }
 
-  document.addEventListener('click', e => {
+  function toggleMs(wrapId) {
+    var wrap = document.getElementById(wrapId);
+    var dd   = document.getElementById(wrapId + 'Dropdown');
+    var isOpen = !dd.hidden;
+    closeAllMs();
+    if (!isOpen) {
+      dd.hidden = false;
+      wrap.classList.add('open');
+      var si = document.getElementById(wrapId + 'Search');
+      if (si) si.focus();
+    }
+  }
+
+  document.getElementById('msUsersToggle').addEventListener('click',   function () { toggleMs('msUsers'); });
+  document.getElementById('msActionsToggle').addEventListener('click', function () { toggleMs('msActions'); });
+
+  document.getElementById('msUsersToggle').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMs('msUsers'); }
+  });
+  document.getElementById('msActionsToggle').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMs('msActions'); }
+  });
+
+  document.addEventListener('click', function (e) {
     if (!e.target.closest('.ms-wrap')) closeAllMs();
   });
 
-  window.filterMs = function (id, val) {
-    const opts = document.querySelectorAll(`#${id}Options .ms-option`);
-    const q    = val.toLowerCase();
-    let   any  = false;
-    opts.forEach(opt => {
-      const match = !q || (opt.dataset.label || '').includes(q);
-      opt.style.display = match ? '' : 'none';
-      if (match) any = true;
-    });
-    const container = document.getElementById(id + 'Options');
-    let empty = container.querySelector('.ms-empty');
-    if (!any) {
-      if (!empty) {
-        empty = document.createElement('div');
-        empty.className = 'ms-empty';
-        empty.textContent = 'No results';
-        container.appendChild(empty);
+  // ── User search filter ──
+  var usersSearch = document.getElementById('msUsersSearch');
+  if (usersSearch) {
+    usersSearch.addEventListener('input', function () {
+      var q = this.value.toLowerCase();
+      var opts = document.querySelectorAll('#msUsersOptions .ms-option');
+      var any = false;
+      opts.forEach(function (opt) {
+        var match = !q || (opt.dataset.label || '').includes(q);
+        opt.style.display = match ? '' : 'none';
+        if (match) any = true;
+      });
+      var container = document.getElementById('msUsersOptions');
+      var empty = container.querySelector('.ms-empty');
+      if (!any) {
+        if (!empty) {
+          var el = document.createElement('div');
+          el.className = 'ms-empty';
+          el.textContent = 'No results';
+          container.appendChild(el);
+        }
+      } else {
+        if (empty) empty.remove();
       }
-    } else {
-      if (empty) empty.remove();
-    }
-  };
+    });
+  }
 
-  window.updateMsLabel = function (id) {
-    const checked = document.querySelectorAll(`#${id}Options input:checked`);
-    const label   = document.getElementById(id + 'Label');
+  // ── Update label when checkboxes change ──
+  function updateLabel(msId) {
+    var checked = document.querySelectorAll('[data-ms="' + msId + '"]:checked');
+    var label   = document.getElementById(msId + 'Label');
     if (checked.length === 0) {
-      label.textContent = id === 'msUsers' ? '<%= t('audit.all_users') %>' : '<%= t('audit.all_actions') %>';
+      label.textContent = msId === 'msUsers' ? ALL_USERS_LABEL : ALL_ACTIONS_LABEL;
     } else {
-      const noun = id === 'msUsers' ? '<%= t('audit.users_selected') %>' : '<%= t('audit.actions_selected') %>';
-      label.textContent = checked.length + ' ' + noun;
+      var suffix = msId === 'msUsers' ? USERS_SUFFIX : ACTIONS_SUFFIX;
+      label.textContent = checked.length + ' ' + suffix;
     }
-  };
+  }
+
+  document.querySelectorAll('[data-ms]').forEach(function (cb) {
+    cb.addEventListener('change', function () { updateLabel(this.dataset.ms); });
+  });
 }());
 </script>
