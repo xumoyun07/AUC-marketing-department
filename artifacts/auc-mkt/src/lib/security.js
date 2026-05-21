@@ -5,11 +5,11 @@ const helmetConfig = helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://replit-cdn.com"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:", "blob:"],
       fontSrc: ["'self'"],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", "https://replit-cdn.com"],
       frameSrc: ["'none'"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
@@ -40,11 +40,26 @@ function csrfMiddleware(req, res, next) {
   const skip = ['/login', '/logout', '/lang'];
   if (skip.some(p => req.path === p)) return next();
 
-  const token = req.body._csrf || req.headers['x-csrf-token'];
+  // multipart/form-data bodies are parsed by multer inside each route handler,
+  // so req.body is not yet available here. Those routes call verifyCsrf() themselves.
+  const ct = req.headers['content-type'] || '';
+  if (ct.startsWith('multipart/form-data')) return next();
+
+  const token = (req.body && req.body._csrf) || req.headers['x-csrf-token'];
   if (!token || token !== req.session.csrfToken) {
     return res.status(403).send('Invalid CSRF token');
   }
   next();
 }
 
-module.exports = { helmetConfig, loginLimiter, writeLimiter, csrfMiddleware };
+// Call this inside route handlers that use multer (after multer has parsed req.body)
+function verifyCsrf(req, res) {
+  const token = (req.body && req.body._csrf) || req.headers['x-csrf-token'];
+  if (!token || token !== req.session.csrfToken) {
+    res.status(403).send('Invalid CSRF token');
+    return false;
+  }
+  return true;
+}
+
+module.exports = { helmetConfig, loginLimiter, writeLimiter, csrfMiddleware, verifyCsrf };
