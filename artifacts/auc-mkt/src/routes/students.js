@@ -9,6 +9,7 @@ const { getSchema } = require('../lib/formSchema');
 const { exportAll, exportFiltered, exportSelected, exportSingle, getFilteredStudentIds } = require('../lib/export');
 const { parseAndValidate, importValidRows } = require('../lib/csv');
 const { t } = require('../i18n');
+const { verifyCsrf } = require('../lib/security');
 
 const router = express.Router();
 
@@ -123,6 +124,7 @@ router.get('/students/add', requireStaff, (req, res) => {
 });
 
 router.post('/students', requireStaff, uploadPhoto.single('photo'), (req, res) => {
+  if (!verifyCsrf(req, res)) return;
   const lang = req.session.lang || 'en';
   const schema = getSchema('student');
   const errors = {};
@@ -192,6 +194,7 @@ router.get('/students/import', requireStaff, (req, res) => {
 });
 
 router.post('/students/import', requireStaff, uploadCsv.single('csv_file'), (req, res) => {
+  if (!verifyCsrf(req, res)) return;
   const lang = req.session.lang || 'en';
   const action = req.body.action;
 
@@ -286,6 +289,7 @@ router.get('/students/:id/edit', requireStaff, (req, res) => {
 });
 
 router.post('/students/:id', requireStaff, uploadPhoto.single('photo'), (req, res) => {
+  if (!verifyCsrf(req, res)) return;
   const lang = req.session.lang || 'en';
   const id = parseInt(req.params.id);
   const student = db.prepare('SELECT * FROM students WHERE id = ?').get(id);
