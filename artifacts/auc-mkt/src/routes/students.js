@@ -31,7 +31,16 @@ const uploadCsv = multer({
 
 function buildFilesMap(req) {
   const map = {};
-  for (const f of (req.files || [])) map[f.fieldname] = f;
+  for (const f of (req.files || [])) {
+    // Browsers send an empty multipart part (originalname='', size=0) when a
+    // file input is left blank.  Treat these as "no file selected" and delete
+    // the zero-byte temp file that multer already wrote to disk.
+    if (f.size > 0 && f.originalname) {
+      map[f.fieldname] = f;
+    } else {
+      try { fs.unlinkSync(f.path); } catch {}
+    }
+  }
   return map;
 }
 
