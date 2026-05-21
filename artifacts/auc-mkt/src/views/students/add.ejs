@@ -22,11 +22,12 @@
         <% if (errors.category) { %><div class="form-error"><%= errors.category %></div><% } %>
       </div>
 
-      <!-- Photo -->
+      <!-- Profile photo -->
       <div class="form-group">
         <label class="form-label"><%= t('common.photo') %></label>
         <input type="file" name="photo" class="form-input" accept="image/jpeg,image/png,image/webp">
-        <small class="text-muted">Max 2 MB. JPEG, PNG, or WebP.</small>
+        <small class="text-muted">JPEG, PNG, WebP · Max 2 MB</small>
+        <% if (errors.photo) { %><div class="form-error"><%= errors.photo %></div><% } %>
       </div>
 
       <!-- Schema fields -->
@@ -37,8 +38,11 @@
           <% if (field.required) { %><span class="required">*</span><% } %>
         </label>
         <% const val = values[field.key] || ''; %>
+
         <% if (field.type === 'textarea') { %>
-          <textarea id="f_<%= field.key %>" name="<%= field.key %>" class="form-textarea" placeholder="<%= field['placeholder_' + lang] || field.placeholder_en || '' %>"><%= val %></textarea>
+          <textarea id="f_<%= field.key %>" name="<%= field.key %>" class="form-textarea"
+            placeholder="<%= field['placeholder_' + lang] || field.placeholder_en || '' %>"><%= val %></textarea>
+
         <% } else if (field.type === 'select') { %>
           <select id="f_<%= field.key %>" name="<%= field.key %>" class="form-select">
             <option value=""></option>
@@ -46,11 +50,27 @@
             <option value="<%= opt.value %>" <%= val === opt.value ? 'selected' : '' %>><%= opt['label_' + lang] || opt.label_en %></option>
             <% } %>
           </select>
+
         <% } else if (field.type === 'checkbox') { %>
           <input type="checkbox" id="f_<%= field.key %>" name="<%= field.key %>" value="1" <%= val === '1' ? 'checked' : '' %>>
+
+        <% } else if (field.type === 'photo') { %>
+          <input type="file" id="f_<%= field.key %>" name="<%= field.key %>" class="form-input"
+            accept="image/jpeg,image/png,image/webp" <%= field.required ? 'required' : '' %>>
+          <small class="text-muted">JPEG, PNG, WebP · Max 5 MB</small>
+
+        <% } else if (field.type === 'document') { %>
+          <input type="file" id="f_<%= field.key %>" name="<%= field.key %>" class="form-input"
+            accept=".pdf,.docx,.xlsx,.doc,.xls" <%= field.required ? 'required' : '' %>>
+          <small class="text-muted">PDF, DOCX, XLSX · Max 20 MB</small>
+
         <% } else { %>
-          <input type="<%= field.type %>" id="f_<%= field.key %>" name="<%= field.key %>" class="form-input" value="<%= val %>" placeholder="<%= field['placeholder_' + lang] || field.placeholder_en || '' %>" <%= field.required ? 'required' : '' %>>
+          <input type="<%= field.type %>" id="f_<%= field.key %>" name="<%= field.key %>"
+            class="form-input" value="<%= val %>"
+            placeholder="<%= field['placeholder_' + lang] || field.placeholder_en || '' %>"
+            <%= field.required ? 'required' : '' %>>
         <% } %>
+
         <% if (errors[field.key]) { %><div class="form-error"><%= errors[field.key] %></div><% } %>
       </div>
       <% } %>

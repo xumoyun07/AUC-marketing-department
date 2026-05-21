@@ -16,8 +16,10 @@
           <% if (field.required) { %><span class="required">*</span><% } %>
         </label>
         <% const val = fieldMap[field.key] || ''; %>
+
         <% if (field.type === 'textarea') { %>
           <textarea id="sf_<%= field.key %>" name="<%= field.key %>" class="form-textarea"><%= val %></textarea>
+
         <% } else if (field.type === 'select') { %>
           <select id="sf_<%= field.key %>" name="<%= field.key %>" class="form-select">
             <option value=""></option>
@@ -25,9 +27,47 @@
             <option value="<%= opt.value %>" <%= val === opt.value ? 'selected' : '' %>><%= opt['label_' + lang] || opt.label_en %></option>
             <% } %>
           </select>
+
+        <% } else if (field.type === 'photo') { %>
+          <% if (staffUser && val) { %>
+          <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem">
+            <a href="<%= val %>" target="_blank">
+              <img src="<%= val %>" style="width:64px;height:64px;border-radius:6px;object-fit:cover;border:1px solid var(--color-border)">
+            </a>
+            <label style="display:flex;align-items:center;gap:.35rem;font-size:.85rem;color:var(--color-text-muted);cursor:pointer">
+              <input type="checkbox" name="delete_<%= field.key %>" value="1">
+              <%= t('common.remove') %>
+            </label>
+          </div>
+          <small class="text-muted">Upload new image to replace current</small>
+          <% } %>
+          <input type="file" id="sf_<%= field.key %>" name="<%= field.key %>" class="form-input"
+            accept="image/jpeg,image/png,image/webp" <%= field.required && !staffUser ? 'required' : '' %>>
+          <small class="text-muted">JPEG, PNG, WebP · Max 5 MB</small>
+
+        <% } else if (field.type === 'document') { %>
+          <% if (staffUser && val) { %>
+          <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem">
+            <a href="<%= val %>" target="_blank" class="btn btn-ghost btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;vertical-align:middle;margin-right:.25rem"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              View Current File
+            </a>
+            <label style="display:flex;align-items:center;gap:.35rem;font-size:.85rem;color:var(--color-text-muted);cursor:pointer">
+              <input type="checkbox" name="delete_<%= field.key %>" value="1">
+              <%= t('common.remove') %>
+            </label>
+          </div>
+          <small class="text-muted">Upload new file to replace current</small>
+          <% } %>
+          <input type="file" id="sf_<%= field.key %>" name="<%= field.key %>" class="form-input"
+            accept=".pdf,.docx,.xlsx,.doc,.xls" <%= field.required && !staffUser ? 'required' : '' %>>
+          <small class="text-muted">PDF, DOCX, XLSX · Max 20 MB</small>
+
         <% } else { %>
-          <input type="<%= field.type %>" id="sf_<%= field.key %>" name="<%= field.key %>" class="form-input" value="<%= val %>" <%= field.required ? 'required' : '' %>>
+          <input type="<%= field.type %>" id="sf_<%= field.key %>" name="<%= field.key %>"
+            class="form-input" value="<%= val %>" <%= field.required ? 'required' : '' %>>
         <% } %>
+
         <% if (errors[field.key]) { %><div class="form-error"><%= errors[field.key] %></div><% } %>
       </div>
       <% } %>
@@ -45,13 +85,17 @@
         <% if (errors.confirm_password) { %><div class="form-error"><%= errors.confirm_password %></div><% } %>
       </div>
 
-      <!-- Photo -->
+      <!-- Profile photo -->
       <div class="form-group">
         <label class="form-label"><%= t('common.photo') %></label>
         <% if (staffUser && staffUser.photo) { %>
-          <div style="margin-bottom:.5rem"><img src="<%= staffUser.photo %>" style="width:60px;height:60px;border-radius:50%;object-fit:cover"></div>
+          <div style="margin-bottom:.5rem">
+            <img src="<%= staffUser.photo %>" style="width:60px;height:60px;border-radius:50%;object-fit:cover">
+          </div>
         <% } %>
         <input type="file" name="photo" class="form-input" accept="image/jpeg,image/png,image/webp">
+        <% if (staffUser) { %><small class="text-muted">Leave empty to keep current photo.</small><% } %>
+        <% if (errors.photo) { %><div class="form-error"><%= errors.photo %></div><% } %>
       </div>
 
       <!-- Active toggle -->
