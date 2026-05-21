@@ -73,7 +73,13 @@
     // Handled server-side via query params
 
     // ── Confirm dialogs ──
-    // Handled inline with onsubmit="return confirm(...)"
+    // Forms with data-confirm="message" show a confirmation dialog before submit
+    document.addEventListener('submit', function(e) {
+      var msg = e.target.getAttribute('data-confirm');
+      if (msg && !window.confirm(msg)) {
+        e.preventDefault();
+      }
+    });
 
     // ── Select-all checkboxes ──
     // Handled inline in list view
