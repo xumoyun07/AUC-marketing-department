@@ -26,6 +26,9 @@ function setupRender(app) {
       const flash = req.session.flash || {};
       delete req.session.flash;
 
+      // Pull layout flag out before spreading into locals
+      const { layout = true, ...restData } = data;
+
       const locals = {
         user: req.user || null,
         lang,
@@ -33,16 +36,14 @@ function setupRender(app) {
         csrf: req.session.csrfToken,
         flash,
         currentPath: req.path,
-        // appSettings injected by settings middleware
         appSettings: res.locals.appSettings || {},
         appName: res.locals.appName || 'AUC Marketing Repository',
         accentColour: res.locals.accentColour || '#a3232c',
-        ...data
+        ...restData
       };
 
-      // First pass: render the content view to a string
       const viewPath = path.join(viewsDir, view + '.ejs');
-      ejs.renderFile(viewPath, locals, (err, body) => {
+      ejs.renderFile(viewPath, locals, (err, rendered) => {
         if (err) {
           console.error('View render error:', err);
           if (!res.headersSent) {
@@ -51,9 +52,15 @@ function setupRender(app) {
           return;
         }
 
-        // Second pass: inject body string into layout.ejs
+        // layout: false → send the rendered view directly (standalone pages like login)
+        if (!layout) {
+          if (!res.headersSent) res.send(rendered);
+          return;
+        }
+
+        // Two-pass: inject rendered content as `body` into layout.ejs
         const layoutPath = path.join(viewsDir, 'layout.ejs');
-        ejs.renderFile(layoutPath, { ...locals, body }, (err2, html) => {
+        ejs.renderFile(layoutPath, { ...locals, body: rendered }, (err2, html) => {
           if (err2) {
             console.error('Layout render error:', err2);
             if (!res.headersSent) {

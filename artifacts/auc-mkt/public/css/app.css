@@ -436,9 +436,13 @@ body {
 .login-form-panel {
   display: flex; align-items: center; justify-content: center;
   padding: 3rem 2rem; background: var(--color-surface);
+  position: relative;
 }
 .login-form-inner { width: 100%; max-width: 360px; }
-.login-lang { text-align: right; margin-bottom: 2rem; }
+.login-lang {
+  position: absolute;
+  top: 1.25rem; right: 1.75rem;
+}
 .login-title { font-size: 1.75rem; font-weight: 700; margin-bottom: .25rem; }
 .login-subtitle { color: var(--color-text-muted); margin-bottom: 2rem; }
 .login-form-fields .form-group { margin-bottom: 1.25rem; }
