@@ -81,6 +81,13 @@
       }
     });
 
+    // ── Flash close buttons ──
+    document.addEventListener('click', function(e) {
+      if (e.target.matches('.flash-close')) {
+        e.target.parentElement.remove();
+      }
+    });
+
     // ── Select-all checkboxes ──
     // Handled inline in list view
 
