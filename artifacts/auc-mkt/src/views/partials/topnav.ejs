@@ -1,0 +1,21 @@
+<header class="topnav">
+  <div class="topnav-left">
+    <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <h1 class="page-title"><%= typeof title !== 'undefined' ? title : appName %></h1>
+  </div>
+  <div class="topnav-right">
+    <!-- Lang toggle -->
+    <form method="POST" action="/lang" class="lang-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button type="submit" name="lang" value="<%= lang === 'en' ? 'ms' : 'en' %>" class="btn btn-ghost btn-sm lang-btn">
+        <%= lang === 'en' ? 'BM' : 'EN' %>
+      </button>
+    </form>
+    <!-- Dark mode toggle -->
+    <button class="btn btn-ghost btn-sm theme-toggle" id="themeToggle" title="Toggle dark mode">
+      <span class="theme-icon">🌙</span>
+    </button>
+  </div>
+</header>

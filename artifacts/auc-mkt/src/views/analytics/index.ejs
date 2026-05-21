@@ -1,0 +1,152 @@
+<div class="page-header">
+  <h2><%= t('analytics.title') %></h2>
+</div>
+
+<!-- Stat cards -->
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-value"><%= totalStudents %></div>
+    <div class="stat-label"><%= t('analytics.total') %></div>
+  </div>
+  <div class="stat-card stat-card-info">
+    <div class="stat-value"><%= prospective %></div>
+    <div class="stat-label"><%= t('analytics.prospective') %></div>
+  </div>
+  <div class="stat-card stat-card-success">
+    <div class="stat-value"><%= current %></div>
+    <div class="stat-label"><%= t('analytics.current') %></div>
+  </div>
+  <div class="stat-card stat-card-muted">
+    <div class="stat-value"><%= alumni %></div>
+    <div class="stat-label"><%= t('analytics.alumni') %></div>
+  </div>
+  <div class="stat-card stat-card-warning">
+    <div class="stat-value"><%= addedThisMonth %></div>
+    <div class="stat-label"><%= t('analytics.added_this_month') %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value"><%= staffCount %></div>
+    <div class="stat-label"><%= t('analytics.staff_count') %></div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="charts-grid">
+  <!-- Donut chart -->
+  <div class="card">
+    <div class="card-header"><h3>Students by Category</h3></div>
+    <div class="card-body" style="display:flex;flex-direction:column;align-items:center">
+      <% const total2 = totalStudents || 1; %>
+      <% const pPct = Math.round(prospective/total2*100); const cPct = Math.round(current/total2*100); const aPct = 100-pPct-cPct; %>
+      <div class="donut-chart" style="background:conic-gradient(var(--color-info) 0% <%= pPct %>%, var(--color-success) <%= pPct %>% <%= pPct+cPct %>%, var(--color-text-muted) <%= pPct+cPct %>% 100%)">
+        <div class="donut-hole"><%= totalStudents %></div>
+      </div>
+      <div class="donut-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:var(--color-info)"></span> Prospective: <%= prospective %> (<%= pPct %>%)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:var(--color-success)"></span> Current: <%= current %> (<%= cPct %>%)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:var(--color-text-muted)"></span> Alumni: <%= alumni %> (<%= aPct %>%)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar chart - monthly -->
+  <div class="card">
+    <div class="card-header"><h3>Students Added Per Month</h3></div>
+    <div class="card-body">
+      <% const maxCount = Math.max(...monthlyData.map(m => m.count), 1); %>
+      <div class="bar-chart">
+        <% for (const m of monthlyData) { %>
+        <div class="bar-item">
+          <div class="bar-track">
+            <div class="bar-fill" style="height:<%= Math.round(m.count/maxCount*100) %>%"></div>
+          </div>
+          <div class="bar-label"><%= m.month.slice(5) %></div>
+          <div class="bar-val"><%= m.count %></div>
+        </div>
+        <% } %>
+        <% if (monthlyData.length === 0) { %>
+          <p class="text-muted">No data yet.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Programme distribution -->
+<% if (programmeDist.length > 0) { %>
+<div class="card" style="margin-top:1.5rem">
+  <div class="card-header"><h3>Category Distribution by Programme</h3></div>
+  <div class="card-body" style="overflow-x:auto">
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>Programme</th>
+          <th>Prospective</th>
+          <th>Current</th>
+          <th>Alumni</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const row of programmeDist) { %>
+        <tr>
+          <td><strong><%= row.programme %></strong></td>
+          <td><span class="badge badge-info"><%= row.prospective %></span></td>
+          <td><span class="badge badge-success"><%= row.current_count %></span></td>
+          <td><span class="badge badge-muted"><%= row.alumni %></span></td>
+          <td><%= row.prospective + row.current_count + row.alumni %></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
+<!-- Recent activity -->
+<div class="card" style="margin-top:1.5rem">
+  <div class="card-header"><h3><%= t('analytics.recent_activity') %></h3></div>
+  <div class="card-body" style="overflow-x:auto">
+    <% if (recentActivity.length === 0) { %>
+    <p class="text-muted">No activity yet.</p>
+    <% } else { %>
+    <table class="table">
+      <thead><tr><th>Date/Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody>
+        <% for (const log of recentActivity) { %>
+        <tr>
+          <td style="white-space:nowrap;font-size:.85rem"><%= log.created_at ? log.created_at.slice(0,16) : '—' %></td>
+          <td><%= log.user_name || '—' %></td>
+          <td><%= actionLabels[log.action] || log.action %></td>
+          <td style="font-size:.85rem;color:var(--color-text-muted)"><%= log.detail || '' %></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+</div>
+
+<!-- CSV Imports -->
+<% if (recentImports.length > 0) { %>
+<div class="card" style="margin-top:1.5rem">
+  <div class="card-header"><h3><%= t('analytics.imports_this_month') %></h3></div>
+  <div class="card-body" style="overflow-x:auto">
+    <table class="table">
+      <thead><tr><th>Date</th><th>Imported By</th><th>File</th><th>Total</th><th>Success</th><th>Errors</th></tr></thead>
+      <tbody>
+        <% for (const imp of recentImports) { %>
+        <tr>
+          <td><%= imp.created_at ? imp.created_at.slice(0,16) : '—' %></td>
+          <td><%= imp.user_name || '—' %></td>
+          <td><%= imp.filename %></td>
+          <td><%= imp.total_rows %></td>
+          <td><span class="badge badge-success"><%= imp.success_rows %></span></td>
+          <td><span class="badge badge-<%= imp.error_rows > 0 ? 'danger' : 'muted' %>"><%= imp.error_rows %></span></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>

@@ -1,0 +1,60 @@
+<div class="page-header">
+  <h2><%= t('account.profile') %></h2>
+</div>
+
+<div class="card" style="max-width:520px">
+  <div class="card-body">
+    <form method="POST" action="/account/profile" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+      <div class="form-group" style="text-align:center;margin-bottom:1.5rem">
+        <% if (user.photo) { %>
+          <img src="<%= user.photo %>" alt="<%= user.name %>" class="avatar" style="width:80px;height:80px;border-radius:50%;object-fit:cover;margin:0 auto .75rem">
+        <% } else { %>
+          <div class="avatar avatar-initials" style="width:80px;height:80px;font-size:1.5rem;margin:0 auto .75rem"><%= user.name.slice(0,2).toUpperCase() %></div>
+        <% } %>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('common.name') %> *</label>
+        <input type="text" name="name" class="form-input" value="<%= user.name %>" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('common.photo') %></label>
+        <input type="file" name="photo" class="form-input" accept="image/jpeg,image/png,image/webp">
+        <small class="text-muted">Max 2 MB. Leave empty to keep current photo.</small>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('common.lang') %></label>
+        <div class="radio-group">
+          <label class="radio-label"><input type="radio" name="lang" value="en" <%= user.lang !== 'ms' ? 'checked' : '' %>> English</label>
+          <label class="radio-label"><input type="radio" name="lang" value="ms" <%= user.lang === 'ms' ? 'checked' : '' %>> Bahasa Malaysia</label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('common.theme') %></label>
+        <div class="radio-group">
+          <label class="radio-label"><input type="radio" name="theme" value="light" <%= user.theme !== 'dark' ? 'checked' : '' %>> 🌞 <%= t('common.light') %></label>
+          <label class="radio-label"><input type="radio" name="theme" value="dark" <%= user.theme === 'dark' ? 'checked' : '' %>> 🌙 <%= t('common.dark') %></label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('common.role') %></label>
+        <div><span class="badge badge-<%= user.role === 'vip' ? 'danger' : 'info' %>"><%= user.role.toUpperCase() %></span></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('common.email') %></label>
+        <div class="text-muted"><%= user.email %></div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><%= t('common.save') %></button>
+      </div>
+    </form>
+  </div>
+</div>

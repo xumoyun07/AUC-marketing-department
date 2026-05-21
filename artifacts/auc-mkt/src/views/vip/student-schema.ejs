@@ -1,0 +1,180 @@
+<div class="page-header">
+  <h2><%= t('schema.title_student') %></h2>
+  <div class="page-header-actions">
+    <button type="button" class="btn btn-secondary" onclick="showAddFieldForm()"><%= t('schema.add_field') %></button>
+    <button type="button" class="btn btn-primary" onclick="saveSchema()"><%= t('common.save') %></button>
+  </div>
+</div>
+
+<div id="schema-list" style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:1rem"></div>
+
+<!-- Add field form (hidden initially) -->
+<div id="addFieldForm" class="card" style="display:none;max-width:600px;margin-bottom:1rem">
+  <div class="card-header"><h3><%= t('schema.add_field') %></h3></div>
+  <div class="card-body">
+    <div class="form-group">
+      <label class="form-label"><%= t('schema.field_label_en') %> *</label>
+      <input type="text" id="newLabelEn" class="form-input" oninput="autoKey()">
+    </div>
+    <div class="form-group">
+      <label class="form-label"><%= t('schema.field_label_ms') %> *</label>
+      <input type="text" id="newLabelMs" class="form-input">
+    </div>
+    <div class="form-group">
+      <label class="form-label"><%= t('schema.field_key') %></label>
+      <input type="text" id="newKey" class="form-input" pattern="[a-z0-9_]+" title="Only lowercase letters, numbers and underscores">
+    </div>
+    <div class="form-group">
+      <label class="form-label"><%= t('schema.field_type') %></label>
+      <select id="newType" class="form-select" onchange="toggleOptionsSection()">
+        <option value="text">text</option>
+        <option value="email">email</option>
+        <option value="tel">tel</option>
+        <option value="number">number</option>
+        <option value="date">date</option>
+        <option value="textarea">textarea</option>
+        <option value="select">select</option>
+        <option value="checkbox">checkbox</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+        <input type="checkbox" id="newRequired"> <%= t('schema.field_required') %>
+      </label>
+    </div>
+    <div id="optionsSection" style="display:none">
+      <label class="form-label"><%= t('schema.field_options') %></label>
+      <div id="optionsList"></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addOption()">+ Add Option</button>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-primary" onclick="addField()">Add to Schema</button>
+      <button type="button" class="btn btn-ghost" onclick="hideAddFieldForm()"><%= t('common.cancel') %></button>
+    </div>
+  </div>
+</div>
+
+<script>
+let schema = <%- JSON.stringify(schema) %>;
+
+function render() {
+  const list = document.getElementById('schema-list');
+  list.innerHTML = '';
+  schema.forEach((field, i) => {
+    const card = document.createElement('div');
+    card.className = 'schema-field-card card';
+    card.draggable = true;
+    card.dataset.index = i;
+    card.innerHTML = `
+      <div class="card-body" style="display:flex;align-items:center;gap:1rem;padding:.75rem 1rem">
+        <span class="drag-handle" title="Drag to reorder">⠿</span>
+        <div style="flex:1;display:grid;grid-template-columns:1fr 1fr auto auto auto;gap:.5rem;align-items:center">
+          <input type="text" value="${esc(field.label_en)}" class="form-input form-input-sm" onchange="schema[${i}].label_en=this.value">
+          <input type="text" value="${esc(field.label_ms)}" class="form-input form-input-sm" onchange="schema[${i}].label_ms=this.value">
+          <code class="tag">${esc(field.key)}</code>
+          <select class="form-select form-select-sm" onchange="schema[${i}].type=this.value">
+            ${['text','email','tel','number','date','textarea','select','checkbox'].map(t => `<option value="${t}" ${field.type===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+          <label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${field.required?'checked':''} onchange="schema[${i}].required=this.checked"> Req</label>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" onclick="removeField(${i})" title="Remove">✕</button>
+      </div>
+    `;
+    setupDrag(card, i);
+    list.appendChild(card);
+  });
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+
+function setupDrag(card, i) {
+  card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', i); card.classList.add('dragging'); });
+  card.addEventListener('dragend', () => card.classList.remove('dragging'));
+  card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over'); });
+  card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+  card.addEventListener('drop', e => {
+    e.preventDefault(); card.classList.remove('drag-over');
+    const from = parseInt(e.dataTransfer.getData('text/plain'));
+    const to = i;
+    if (from !== to) {
+      const item = schema.splice(from, 1)[0];
+      schema.splice(to, 0, item);
+      schema.forEach((f, idx) => f.order = idx + 1);
+      render();
+    }
+  });
+}
+
+function removeField(i) {
+  if (!confirm('Remove this field? Existing data for this field key will remain in the database.')) return;
+  schema.splice(i, 1);
+  schema.forEach((f, idx) => f.order = idx + 1);
+  render();
+}
+
+function showAddFieldForm() { document.getElementById('addFieldForm').style.display=''; }
+function hideAddFieldForm() { document.getElementById('addFieldForm').style.display='none'; }
+
+function autoKey() {
+  const val = document.getElementById('newLabelEn').value.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+  document.getElementById('newKey').value = val;
+}
+
+function toggleOptionsSection() {
+  document.getElementById('optionsSection').style.display = document.getElementById('newType').value === 'select' ? '' : 'none';
+}
+
+function addOption() {
+  const list = document.getElementById('optionsList');
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:.5rem;margin-bottom:.5rem';
+  row.innerHTML = '<input class="form-input form-input-sm opt-val" placeholder="value"> <input class="form-input form-input-sm opt-en" placeholder="Label EN"> <input class="form-input form-input-sm opt-ms" placeholder="Label MS"> <button type="button" class="btn btn-ghost btn-sm" onclick="this.parentElement.remove()">✕</button>';
+  list.appendChild(row);
+}
+
+function addField() {
+  const labelEn = document.getElementById('newLabelEn').value.trim();
+  const labelMs = document.getElementById('newLabelMs').value.trim();
+  const key = document.getElementById('newKey').value.trim();
+  const type = document.getElementById('newType').value;
+  const required = document.getElementById('newRequired').checked;
+
+  if (!labelEn || !key) return alert('Label (English) and Field Key are required.');
+  if (!/^[a-z0-9_]+$/.test(key)) return alert('Field key must contain only lowercase letters, numbers, and underscores.');
+  if (schema.some(f => f.key === key)) return alert('Field key already exists in schema.');
+
+  const field = { key, label_en: labelEn, label_ms: labelMs || labelEn, type, required, order: schema.length + 1 };
+  if (type === 'select') {
+    field.options = [...document.querySelectorAll('#optionsList > div')].map(row => ({
+      value: row.querySelector('.opt-val').value,
+      label_en: row.querySelector('.opt-en').value,
+      label_ms: row.querySelector('.opt-ms').value
+    })).filter(o => o.value);
+  }
+
+  schema.push(field);
+  hideAddFieldForm();
+  document.getElementById('newLabelEn').value = '';
+  document.getElementById('newLabelMs').value = '';
+  document.getElementById('newKey').value = '';
+  document.getElementById('newRequired').checked = false;
+  document.getElementById('optionsList').innerHTML = '';
+  render();
+}
+
+async function saveSchema() {
+  schema.forEach((f, i) => f.order = i + 1);
+  const res = await fetch('/vip/schema/student', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '<%= csrf %>' },
+    body: JSON.stringify(schema)
+  });
+  if (res.ok || res.redirected) {
+    window.location.href = '/vip/schema/student';
+  } else {
+    alert('Error saving schema');
+  }
+}
+
+render();
+</script>

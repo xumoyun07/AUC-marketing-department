@@ -1,0 +1,9 @@
+<div class="empty-state" style="margin-top:4rem">
+  <div class="empty-state-icon">500</div>
+  <h2>Server Error</h2>
+  <p>Something went wrong. Please try again.</p>
+  <% if (typeof error !== 'undefined' && process && process.env && process.env.NODE_ENV !== 'production') { %>
+    <pre style="text-align:left;background:#f8f9fa;padding:1rem;border-radius:8px;margin-top:1rem;font-size:.8rem;overflow:auto"><%= error %></pre>
+  <% } %>
+  <a href="/students" class="btn btn-primary">Go to Students</a>
+</div>

@@ -1,0 +1,163 @@
+<div class="page-header">
+  <h2><%= t('students.title') %></h2>
+  <div class="page-header-actions">
+    <a href="/students/add" class="btn btn-primary"><%= t('students.add') %></a>
+    <a href="/students/import" class="btn btn-secondary"><%= t('students.import') %></a>
+  </div>
+</div>
+
+<!-- Filter bar -->
+<div class="filter-bar card">
+  <form method="GET" action="/students" id="filterForm">
+    <div class="filter-row">
+      <div class="form-group" style="flex:2">
+        <input type="text" name="q" value="<%= q %>" class="form-input" placeholder="<%= t('students.search') %>">
+      </div>
+      <div class="form-group">
+        <select name="category" class="form-select">
+          <option value=""><%= t('students.all_categories') %></option>
+          <option value="prospective" <%= category === 'prospective' ? 'selected' : '' %>><%= t('students.prospective') %></option>
+          <option value="current" <%= category === 'current' ? 'selected' : '' %>><%= t('students.current') %></option>
+          <option value="alumni" <%= category === 'alumni' ? 'selected' : '' %>><%= t('students.alumni') %></option>
+        </select>
+      </div>
+      <% for (const f of selectFields) { %>
+      <div class="form-group">
+        <select name="field_<%= f.key %>" class="form-select">
+          <option value=""><%= f['label_' + lang] || f.label_en %></option>
+          <% for (const opt of (f.options || [])) { %>
+          <option value="<%= opt.value %>"><%= opt['label_' + lang] || opt.label_en %></option>
+          <% } %>
+        </select>
+      </div>
+      <% } %>
+      <div class="form-group" style="flex:0">
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a href="/students" class="btn btn-ghost">Clear</a>
+      </div>
+    </div>
+    <input type="hidden" name="per_page" value="<%= perPageNum %>">
+  </form>
+</div>
+
+<!-- Results bar -->
+<div class="results-bar">
+  <span class="results-count">
+    <% if (total > 0) { %>
+      Showing <%= fromRow %>–<%= toRow %> of <%= total %> students
+    <% } else { %>
+      No students found
+    <% } %>
+  </span>
+  <div class="export-actions">
+    <button id="exportSelectedBtn" class="btn btn-secondary btn-sm" disabled onclick="exportSelected()">
+      <%= t('export.selected', { n: '0' }) %>
+    </button>
+    <a href="/students/export/filtered?<%= new URLSearchParams({q, category, sort, dir}).toString() %>" class="btn btn-secondary btn-sm">
+      <%= t('export.filtered') %>
+    </a>
+    <a href="/students/export/all" class="btn btn-secondary btn-sm"><%= t('export.all') %></a>
+  </div>
+</div>
+
+<% if (students.length === 0) { %>
+<div class="empty-state">
+  <div class="empty-state-icon">👥</div>
+  <h3><%= t('students.no_results') %></h3>
+  <% if (!q && !category) { %>
+  <a href="/students/add" class="btn btn-primary"><%= t('students.add') %></a>
+  <% } %>
+</div>
+<% } else { %>
+<div class="table-wrapper">
+  <table class="table table-striped table-hover">
+    <thead>
+      <tr>
+        <th style="width:40px"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>
+        <th style="width:52px">Photo</th>
+        <th style="width:110px"><%= t('students.category') %></th>
+        <% for (const col of visibleCols) { %>
+        <th><a href="/students?<%= new URLSearchParams({q, category, sort: col.key, dir: dir === 'asc' ? 'desc' : 'asc'}).toString() %>" class="sort-link"><%= col['label_' + lang] || col.label_en %></a></th>
+        <% } %>
+        <th><%= t('common.created_at') %></th>
+        <th><%= t('common.created_by') %></th>
+        <th><%= t('common.actions') %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const s of students) { %>
+      <tr>
+        <td><input type="checkbox" class="row-check" value="<%= s.id %>" onchange="updateSelection()"></td>
+        <td>
+          <% const initials = (s.fieldMap.full_name || '#' + s.id).slice(0,2).toUpperCase(); %>
+          <% if (s.photo) { %>
+            <img src="<%= s.photo %>" alt="<%= initials %>" class="avatar avatar-sm">
+          <% } else { %>
+            <div class="avatar avatar-sm avatar-initials"><%= initials %></div>
+          <% } %>
+        </td>
+        <td>
+          <span class="badge badge-<%= s.category === 'prospective' ? 'info' : s.category === 'current' ? 'success' : 'muted' %>">
+            <%= t('students.' + s.category) %>
+          </span>
+        </td>
+        <% for (const col of visibleCols) { %>
+        <td><%= s.fieldMap[col.key] || '—' %></td>
+        <% } %>
+        <td><%= s.created_at ? s.created_at.slice(0,10) : '—' %></td>
+        <td><%= s.creator_name || '—' %></td>
+        <td class="actions-cell">
+          <a href="/students/<%= s.id %>" class="btn btn-ghost btn-sm"><%= t('common.view') %></a>
+          <a href="/students/<%= s.id %>/edit" class="btn btn-ghost btn-sm"><%= t('common.edit') %></a>
+          <form method="POST" action="/students/<%= s.id %>/delete" style="display:inline" onsubmit="return confirm('<%= t('common.confirm_delete') %>')">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button type="submit" class="btn btn-danger btn-sm"><%= t('common.delete') %></button>
+          </form>
+        </td>
+      </tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+<% if (totalPages > 1) { %>
+<div class="pagination">
+  <% if (pageNum > 1) { %>
+    <a href="/students?<%= new URLSearchParams({q, category, sort, dir, page: pageNum-1, per_page: perPageNum}).toString() %>" class="btn btn-ghost btn-sm">← Prev</a>
+  <% } %>
+  <span class="pagination-info">Page <%= pageNum %> of <%= totalPages %></span>
+  <% if (pageNum < totalPages) { %>
+    <a href="/students?<%= new URLSearchParams({q, category, sort, dir, page: pageNum+1, per_page: perPageNum}).toString() %>" class="btn btn-ghost btn-sm">Next →</a>
+  <% } %>
+  <select class="form-select" style="width:auto" onchange="window.location='/students?<%= new URLSearchParams({q, category, sort, dir, page:1}).toString() %>&per_page='+this.value">
+    <% for (const n of [10, 25, 50, 100]) { %>
+    <option value="<%= n %>" <%= perPageNum === n ? 'selected' : '' %>><%= n %> / page</option>
+    <% } %>
+  </select>
+</div>
+<% } %>
+<% } %>
+
+<form id="exportSelectedForm" method="POST" action="/students/export/selected" style="display:none">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="ids" id="selectedIds">
+</form>
+
+<script>
+function toggleSelectAll(cb) {
+  document.querySelectorAll('.row-check').forEach(c => c.checked = cb.checked);
+  updateSelection();
+}
+function updateSelection() {
+  const checked = [...document.querySelectorAll('.row-check:checked')];
+  const btn = document.getElementById('exportSelectedBtn');
+  btn.disabled = checked.length === 0;
+  btn.textContent = '<%= t("export.selected", {n:"__N__"}) %>'.replace('__N__', checked.length);
+}
+function exportSelected() {
+  const ids = [...document.querySelectorAll('.row-check:checked')].map(c => c.value).join(',');
+  document.getElementById('selectedIds').value = ids;
+  document.getElementById('exportSelectedForm').submit();
+}
+</script>

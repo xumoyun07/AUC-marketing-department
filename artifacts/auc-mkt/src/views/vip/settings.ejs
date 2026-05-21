@@ -1,0 +1,28 @@
+<div class="page-header">
+  <h2><%= t('settings.title') %></h2>
+</div>
+
+<div class="card" style="max-width:480px">
+  <div class="card-body">
+    <form method="POST" action="/vip/settings">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+      <div class="form-group">
+        <label class="form-label"><%= t('settings.app_name') %></label>
+        <input type="text" name="app_name" class="form-input" value="<%= settings.app_name || 'AUC Marketing Repository' %>" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label"><%= t('settings.accent_colour') %></label>
+        <div style="display:flex;gap:.75rem;align-items:center">
+          <input type="color" name="accent_colour" class="form-input" value="<%= settings.accent_colour || '#a3232c' %>" style="width:60px;height:40px;padding:2px;cursor:pointer">
+          <span style="font-size:.85rem;color:var(--color-text-muted)">Primary brand colour used throughout the application</span>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><%= t('common.save') %></button>
+      </div>
+    </form>
+  </div>
+</div>

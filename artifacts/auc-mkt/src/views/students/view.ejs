@@ -1,0 +1,64 @@
+<div class="page-header">
+  <h2><%= fieldMap.full_name || ('Student #' + student.id) %></h2>
+  <div class="page-header-actions">
+    <a href="/students/<%= student.id %>/edit" class="btn btn-secondary"><%= t('common.edit') %></a>
+    <a href="/students/<%= student.id %>/export" class="btn btn-secondary">Export Excel</a>
+    <form method="POST" action="/students/<%= student.id %>/delete" style="display:inline" onsubmit="return confirm('<%= t('common.confirm_delete') %>')">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button type="submit" class="btn btn-danger"><%= t('common.delete') %></button>
+    </form>
+    <a href="/students" class="btn btn-ghost"><%= t('common.back') %></a>
+  </div>
+</div>
+
+<div class="profile-layout">
+  <!-- Left column -->
+  <div class="profile-left">
+    <div class="profile-photo-wrap">
+      <% if (student.photo) { %>
+        <img src="<%= student.photo %>" alt="Photo" class="avatar avatar-xl">
+      <% } else { %>
+        <div class="avatar avatar-xl avatar-initials"><%= (fieldMap.full_name || '#').slice(0,2).toUpperCase() %></div>
+      <% } %>
+    </div>
+    <span class="badge badge-<%= student.category === 'prospective' ? 'info' : student.category === 'current' ? 'success' : 'muted' %>" style="margin:.75rem 0;display:inline-block">
+      <%= t('students.' + student.category) %>
+    </span>
+    <div class="profile-meta">
+      <div class="meta-item">
+        <span class="meta-label"><%= t('common.created_at') %></span>
+        <span><%= student.created_at ? student.created_at.slice(0,10) : '—' %></span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label"><%= t('common.created_by') %></span>
+        <span><%= student.creator_name || '—' %></span>
+      </div>
+      <% if (student.updated_at) { %>
+      <div class="meta-item">
+        <span class="meta-label"><%= t('common.updated_at') %></span>
+        <span><%= student.updated_at.slice(0,10) %></span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Updated by</span>
+        <span><%= student.updater_name || '—' %></span>
+      </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div class="profile-right">
+    <div class="card">
+      <div class="card-body">
+        <dl class="field-list">
+          <% for (const field of schema) { %>
+          <div class="field-item">
+            <dt class="field-label"><%= field['label_' + lang] || field.label_en %></dt>
+            <dd class="field-value"><%= fieldMap[field.key] || '—' %></dd>
+          </div>
+          <% } %>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>

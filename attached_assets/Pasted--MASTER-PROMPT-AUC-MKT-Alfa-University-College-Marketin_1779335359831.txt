@@ -1,0 +1,1153 @@
+# MASTER PROMPT — AUC-MKT: Alfa University College Marketing Department Student Repository
+
+> Copy this entire prompt to an AI coding agent to build the project from scratch. Do not add, remove, or paraphrase any section.
+
+---
+
+## 1. PROJECT OVERVIEW
+
+Build a **private, internal web application** called **AUC-MKT (Alfa University College — Marketing Repository)** for the Marketing Department of Alfa University College (AUC), located at 13, Persiaran Kewajipan, USJ 1, 47600 Subang Jaya, Selangor, Malaysia.
+
+The system is a **centralised student profile repository** used exclusively by the Marketing Department. It stores structured profiles of three student categories — **Prospective** (applied or enrolled for the upcoming intake), **Current** (actively studying), and **Alumni** (graduated). It is not a public-facing site. There is no public registration. Every account is created internally.
+
+The application has exactly **two user roles**:
+
+- **VIP** — the Marketing Director. One permanent, non-deletable, non-demotable account that is hardcoded as part of the initial seed. Full system control.
+- **Staff** — Marketing Department employees. Created, edited, and deleted exclusively by the VIP user. Staff can add, view, edit, and export student profiles but cannot manage other accounts, change system settings, or modify form schemas.
+
+The interface is **bilingual**: English (EN, default) and Bahasa Malaysia (MS). Every label, heading, button, error message, placeholder, and notification must exist in both languages. The active language is persisted per user session and per user account.
+
+---
+
+## 2. TECHNOLOGY STACK
+
+| Layer | Choice |
+|---|---|
+| Runtime | Node.js 20 LTS |
+| Framework | Express 5 |
+| Templating | EJS with a custom `src/render.js` shell renderer — no `express-ejs-layouts` |
+| Database | `better-sqlite3` in WAL mode — primary file: `data/mkt.db` |
+| Session store | `express-session` + `connect-sqlite3` — file: `data/sessions.db` |
+| Password hashing | `bcryptjs`, cost factor 12 |
+| File uploads | `multer` — photos max 2 MB (JPEG/PNG/WebP), CSV max 10 MB |
+| CSV parsing | `papaparse` (server-side Node usage) |
+| Excel export | `exceljs` — generates `.xlsx` files |
+| Security headers | `helmet` with explicit CSP |
+| Rate limiting | `express-rate-limit` |
+| CSS | Single vanilla CSS file `public/css/app.css`, mobile-first, AUC brand palette |
+| Client JS | Single vanilla JS file `public/js/app.js` — no frontend frameworks, no build tools |
+
+No React. No Vue. No Angular. No TypeScript. No Webpack. No Vite. Pure server-rendered EJS with progressive vanilla JS enhancements only.
+
+---
+
+## 3. PROJECT FILE STRUCTURE
+
+```
+src/
+  server.js            — Express bootstrap, middleware wiring, route mounting, auto-seed
+  db.js                — Full SQLite schema, idempotent CREATE TABLE IF NOT EXISTS, safe ALTER TABLE migrations
+  seed.js              — Seeds VIP account and default form schema on first run
+  i18n.js              — EN/MS translation dictionary, t(lang, key, params) function
+  render.js            — Custom EJS shell renderer: injects layout, lang, user, csrf into every template
+  lib/
+    security.js        — helmet config, rate-limit instances, CSRF setup
+    export.js          — Excel export logic using exceljs (single student, filtered batch, all)
+    csv.js             — CSV import parser, row validator, bulk insert with error report
+    formSchema.js      — Load/save student form schema and staff form schema from DB, apply to templates
+  middleware/
+    auth.js            — loadUser, requireVIP, requireStaff (accepts both VIP and Staff), audit()
+  routes/
+    auth.js            — GET/POST /login, POST /logout, GET/POST /auth/change-password
+    vip.js             — All /vip/* routes (staff CRUD, form schema editor, settings)
+    students.js        — All /students/* routes (list, add, view, edit, delete, export)
+    analytics.js       — GET /analytics
+    account.js         — GET/POST /account/profile, GET/POST /account/password
+
+src/views/
+  layout.ejs           — Base HTML shell: <head>, top nav, sidebar, lang switcher, <main>, footer
+  partials/
+    topnav.ejs         — Top bar: logo, page title, lang toggle, user menu
+    sidebar.ejs        — Left nav with active-item highlight, role-conditional links
+    flash.ejs          — Success/error flash message bar
+  auth/
+    login.ejs          — Login page (standalone layout, no sidebar)
+    change-password.ejs
+  students/
+    list.ejs           — Searchable, filterable student list with bulk-action checkboxes
+    add.ejs            — Dynamic add-student form rendered from current schema
+    view.ejs           — Full student profile read-only view
+    edit.ejs           — Edit student profile (same dynamic form as add)
+    import.ejs         — CSV import page: download template, upload file, preview, confirm
+  vip/
+    staff-list.ejs     — Staff accounts table with add/edit/delete actions
+    staff-form.ejs     — Add or edit a staff member (dynamic form from staff schema)
+    student-schema.ejs — Student form schema editor (drag-reorder, add/edit/delete fields)
+    staff-schema.ejs   — Staff form schema editor
+    settings.ejs       — System settings (app name, logo, accent colour)
+  analytics/
+    index.ejs          — Analytics dashboard
+  account/
+    profile.ejs        — Edit own profile name, photo, lang preference
+    password.ejs       — Change own password
+
+public/
+  css/app.css          — Full design system
+  js/app.js            — Language switch, dark mode, table sort, filter bar, schema drag-reorder,
+                         select-all checkboxes, confirm dialogs, flash auto-dismiss
+  img/
+    alfa-logo.webp     — AUC logo (colour)
+    alfa-logo-white.webp — AUC logo (white, for dark sidebar)
+
+data/                  — Auto-created at runtime: mkt.db, sessions.db
+uploads/
+  photos/              — Student and staff profile photos (multer destination)
+  csv/                 — Temporarily stored CSV imports (deleted after processing)
+```
+
+---
+
+## 4. DESIGN SYSTEM
+
+**Brand colours (CSS custom properties on `:root`):**
+```css
+--color-primary:      #a3232c;   /* AUC deep red */
+--color-primary-dark: #7f1d1d;
+--color-primary-light:#fee2e2;
+--color-bg:           #f8f9fa;
+--color-surface:      #ffffff;
+--color-border:       #e5e7eb;
+--color-text:         #111827;
+--color-text-muted:   #6b7280;
+--color-success:      #16a34a;
+--color-warning:      #ca8a04;
+--color-danger:       #dc2626;
+--color-info:         #2563eb;
+```
+
+**Dark mode:** `data-theme="dark"` on `<html>`, override all CSS variables. Toggle button in top nav. Persist preference in `users.theme` column and `localStorage`.
+
+**Typography:** System sans-serif stack. Font sizes on an 8-pt scale. Headings: 600 weight. Body: 400.
+
+**Layout:** Fixed left sidebar (240px) + top nav (56px) + scrollable main content area. Sidebar collapses to icon-only at ≤ 768px (hamburger toggle).
+
+**Responsive breakpoints:** 480px / 768px / 1024px / 1280px.
+
+**Student category colour tags:**
+- Prospective: blue (`--color-info`)
+- Current: green (`--color-success`)
+- Alumni: grey (`--color-text-muted`)
+
+**Components to implement in CSS:**
+- `.btn` variants: `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`, `.btn-sm`
+- `.card` with `.card-header`, `.card-body`, `.card-footer`
+- `.table` with `.table-striped`, `.table-hover`
+- `.badge` with colour modifiers
+- `.form-group`, `.form-label`, `.form-input`, `.form-select`, `.form-textarea`, `.form-error`
+- `.alert` with `.alert-success`, `.alert-error`, `.alert-warning`, `.alert-info`
+- `.avatar` (circular photo, initials fallback)
+- `.stat-card` (used in analytics)
+- `.tag` (field type labels in schema editor)
+- `.drag-handle` (schema reorder UI)
+- `.empty-state` (no results illustration + message)
+
+---
+
+## 5. DATABASE SCHEMA (`src/db.js`)
+
+Run `db.pragma('journal_mode = WAL')` immediately after opening the database.
+
+All tables created with `CREATE TABLE IF NOT EXISTS`. Column additions use a try/catch `ALTER TABLE ADD COLUMN` pattern (SQLite does not support `IF NOT EXISTS` on `ALTER`).
+
+### Table: `users`
+
+```sql
+CREATE TABLE IF NOT EXISTS users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  email         TEXT    NOT NULL UNIQUE,
+  name          TEXT    NOT NULL,
+  role          TEXT    NOT NULL CHECK(role IN ('vip','staff')),
+  password_hash TEXT    NOT NULL,
+  photo         TEXT,
+  lang          TEXT    NOT NULL DEFAULT 'en',
+  theme         TEXT    NOT NULL DEFAULT 'light',
+  active        INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+  created_by    INTEGER,
+  last_login_at TEXT
+);
+```
+
+The VIP row has `id = 1`. It must never be deletable — enforce this in the route handler with an explicit check `if (id == 1) return 403`.
+
+### Table: `students`
+
+```sql
+CREATE TABLE IF NOT EXISTS students (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  category      TEXT    NOT NULL CHECK(category IN ('prospective','current','alumni')),
+  photo         TEXT,
+  created_by    INTEGER NOT NULL,
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_by    INTEGER,
+  updated_at    TEXT
+);
+```
+
+Student profile data beyond `id`, `category`, `photo`, and audit fields is stored in the `student_fields` EAV table (see below). This design allows the VIP to freely add, rename, and remove form fields without schema migrations.
+
+### Table: `student_fields`
+
+```sql
+CREATE TABLE IF NOT EXISTS student_fields (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  field_key  TEXT    NOT NULL,
+  value      TEXT,
+  UNIQUE(student_id, field_key)
+);
+```
+
+### Table: `form_schemas`
+
+Stores the current field definitions for both the student form and the staff form as a single JSON document per schema type.
+
+```sql
+CREATE TABLE IF NOT EXISTS form_schemas (
+  schema_type TEXT PRIMARY KEY CHECK(schema_type IN ('student','staff')),
+  schema_json TEXT NOT NULL,
+  updated_by  INTEGER,
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+The `schema_json` column holds a JSON array of field definition objects. Example structure:
+
+```json
+[
+  {
+    "key": "full_name",
+    "label_en": "Full Name",
+    "label_ms": "Nama Penuh",
+    "type": "text",
+    "required": true,
+    "placeholder_en": "Enter full name",
+    "placeholder_ms": "Masukkan nama penuh",
+    "order": 1
+  },
+  {
+    "key": "ic_number",
+    "label_en": "IC / Passport Number",
+    "label_ms": "No. IC / Pasport",
+    "type": "text",
+    "required": true,
+    "placeholder_en": "",
+    "placeholder_ms": "",
+    "order": 2
+  },
+  {
+    "key": "date_of_birth",
+    "label_en": "Date of Birth",
+    "label_ms": "Tarikh Lahir",
+    "type": "date",
+    "required": false,
+    "order": 3
+  },
+  {
+    "key": "gender",
+    "label_en": "Gender",
+    "label_ms": "Jantina",
+    "type": "select",
+    "required": false,
+    "options": [
+      {"value": "male",   "label_en": "Male",   "label_ms": "Lelaki"},
+      {"value": "female", "label_en": "Female", "label_ms": "Perempuan"},
+      {"value": "other",  "label_en": "Other",  "label_ms": "Lain-lain"}
+    ],
+    "order": 4
+  },
+  {
+    "key": "nationality",
+    "label_en": "Nationality",
+    "label_ms": "Kewarganegaraan",
+    "type": "text",
+    "required": false,
+    "order": 5
+  },
+  {
+    "key": "phone",
+    "label_en": "Phone Number",
+    "label_ms": "Nombor Telefon",
+    "type": "tel",
+    "required": false,
+    "order": 6
+  },
+  {
+    "key": "email",
+    "label_en": "Email Address",
+    "label_ms": "Alamat E-mel",
+    "type": "email",
+    "required": false,
+    "order": 7
+  },
+  {
+    "key": "programme",
+    "label_en": "Programme",
+    "label_ms": "Program",
+    "type": "text",
+    "required": false,
+    "order": 8
+  },
+  {
+    "key": "intake_year",
+    "label_en": "Intake Year",
+    "label_ms": "Tahun Pengambilan",
+    "type": "number",
+    "required": false,
+    "order": 9
+  },
+  {
+    "key": "graduation_year",
+    "label_en": "Graduation Year",
+    "label_ms": "Tahun Graduasi",
+    "type": "number",
+    "required": false,
+    "order": 10
+  },
+  {
+    "key": "notes",
+    "label_en": "Notes",
+    "label_ms": "Nota",
+    "type": "textarea",
+    "required": false,
+    "order": 11
+  }
+]
+```
+
+**Supported field types:** `text`, `email`, `tel`, `number`, `date`, `textarea`, `select`, `checkbox`. The form renderer in EJS reads this array and renders the appropriate HTML input for each type.
+
+### Table: `audit_log`
+
+```sql
+CREATE TABLE IF NOT EXISTS audit_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER,
+  user_name  TEXT,
+  action     TEXT NOT NULL,
+  entity     TEXT NOT NULL,
+  entity_id  INTEGER,
+  detail     TEXT,
+  ip         TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+Every create, update, delete, login, logout, export, import, and schema change event must insert a row here.
+
+### Table: `import_logs`
+
+```sql
+CREATE TABLE IF NOT EXISTS import_logs (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL,
+  filename     TEXT    NOT NULL,
+  total_rows   INTEGER NOT NULL DEFAULT 0,
+  success_rows INTEGER NOT NULL DEFAULT 0,
+  error_rows   INTEGER NOT NULL DEFAULT 0,
+  errors_json  TEXT,
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+---
+
+## 6. SEED DATA (`src/seed.js`)
+
+Run seed only when the `users` table has zero rows.
+
+### VIP account
+
+```
+id:            1
+email:         director@alfa.edu.my
+name:          Marketing Director
+role:          vip
+password:      Director@2026
+active:        1
+```
+
+Hash the password with `bcryptjs.hash('Director@2026', 12)` at seed time.
+
+### Default student form schema
+
+Insert the full 11-field JSON array shown in Section 5 into `form_schemas` with `schema_type = 'student'`.
+
+### Default staff form schema
+
+Insert the following into `form_schemas` with `schema_type = 'staff'`:
+
+```json
+[
+  {
+    "key": "name",
+    "label_en": "Full Name",
+    "label_ms": "Nama Penuh",
+    "type": "text",
+    "required": true,
+    "order": 1
+  },
+  {
+    "key": "email",
+    "label_en": "Email Address",
+    "label_ms": "Alamat E-mel",
+    "type": "email",
+    "required": true,
+    "order": 2
+  },
+  {
+    "key": "phone",
+    "label_en": "Phone Number",
+    "label_ms": "Nombor Telefon",
+    "type": "tel",
+    "required": false,
+    "order": 3
+  },
+  {
+    "key": "position",
+    "label_en": "Position / Job Title",
+    "label_ms": "Jawatan",
+    "type": "text",
+    "required": false,
+    "order": 4
+  }
+]
+```
+
+Password field and the role field are **not** part of the schema — they are always rendered separately in the staff form, hardcoded, not editable via the schema editor.
+
+---
+
+## 7. AUTHENTICATION (`src/routes/auth.js`)
+
+### `GET /login`
+
+Standalone page (no sidebar). Two-column layout: left panel with AUC logo and tagline on a dark red background; right panel with the sign-in form.
+
+Fields: Email, Password. Submit button: "Sign In" / "Log Masuk".
+
+On failed login: flash error "Invalid email or password." / "E-mel atau kata laluan tidak sah." Do not indicate which field was wrong.
+
+### `POST /login`
+
+1. Validate email and password are non-empty.
+2. Look up user by email. Check `active = 1`.
+3. `bcryptjs.compare(password, hash)`.
+4. On success: set `req.session.userId`, update `users.last_login_at`, write `audit_log` action `'login'`.
+5. Redirect to `/students`.
+6. Rate-limit: maximum 10 POST attempts per IP per 15 minutes.
+
+### `POST /logout`
+
+Destroy session. Write `audit_log` action `'logout'`. Redirect to `/login`.
+
+### `GET /auth/change-password` + `POST /auth/change-password`
+
+Any authenticated user can change their own password. Fields: Current Password, New Password (min 8 chars), Confirm New Password. On success: flash success, re-login not required.
+
+---
+
+## 8. MIDDLEWARE (`src/middleware/auth.js`)
+
+```javascript
+// loadUser(req, res, next)
+// — reads req.session.userId, fetches user from DB, attaches as req.user
+// — if no session: redirect to /login
+// — if user.active === 0: destroy session, redirect to /login with error flash
+
+// requireVIP(req, res, next)
+// — calls loadUser first
+// — if req.user.role !== 'vip': return res.status(403).render('403')
+
+// requireStaff(req, res, next)
+// — calls loadUser first
+// — accepts both 'vip' and 'staff' roles
+// — if neither: return res.status(403).render('403')
+
+// audit(action, entity, entityId, detail)
+// — returns an async middleware that inserts into audit_log
+// — reads req.user.id, req.user.name, req.ip
+```
+
+Mount `loadUser` globally on all routes except `GET /login`, `POST /login`, and all static asset paths.
+
+---
+
+## 9. RENDER SYSTEM (`src/render.js`)
+
+Custom renderer. Call `res.renderPage(view, data)` from all route handlers.
+
+`renderPage` does the following:
+1. Reads `req.session.lang` (default `'en'`).
+2. Reads `req.user` (may be null for login page).
+3. Reads flash messages from `req.session.flash`, then clears them.
+4. Calls `ejs.renderFile(viewPath, data + locals)`.
+5. Injects into every template via `res.locals`:
+   - `user` — current user object
+   - `lang` — current language code
+   - `t(key, params)` — translation function bound to current lang
+   - `csrf` — CSRF token string
+   - `flash` — `{ success, error, warning, info }` object
+   - `currentPath` — `req.path` (for active nav highlighting)
+
+Flash helper: `req.flashMsg(type, message)` — writes to `req.session.flash`.
+
+---
+
+## 10. INTERNATIONALISATION (`src/i18n.js`)
+
+Two languages: `en` (default) and `ms`.
+
+`t(lang, key, params)` function: looks up `dictionary[lang][key]`, falls back to `dictionary['en'][key]`, then to `key` itself. Supports `{placeholder}` interpolation.
+
+Language switch: `POST /lang` with body `{ lang: 'en' | 'ms' }`. Sets `req.session.lang`, updates `users.lang` if logged in, redirects back (`req.headers.referer || '/'`).
+
+Language toggle button in top nav must be visible on every page including the login page.
+
+**Dictionary keys to implement (minimum set — extend as needed):**
+
+```
+nav.students          Students / Pelajar
+nav.analytics         Analytics / Analitik
+nav.staff             Staff Accounts / Akaun Kakitangan
+nav.schema_student    Student Form / Borang Pelajar
+nav.schema_staff      Staff Form / Borang Kakitangan
+nav.settings          Settings / Tetapan
+nav.my_account        My Account / Akaun Saya
+nav.logout            Logout / Log Keluar
+
+auth.sign_in          Sign In / Log Masuk
+auth.email            Email / E-mel
+auth.password         Password / Kata Laluan
+auth.invalid          Invalid email or password. / E-mel atau kata laluan tidak sah.
+auth.inactive         Your account has been deactivated. / Akaun anda telah dinyahaktifkan.
+
+students.title        Student Profiles / Profil Pelajar
+students.add          Add Student / Tambah Pelajar
+students.import       Import CSV / Import CSV
+students.export       Export / Eksport
+students.search       Search... / Cari...
+students.category     Category / Kategori
+students.all_categories All Categories / Semua Kategori
+students.prospective  Prospective / Bakal Pelajar
+students.current      Current / Pelajar Semasa
+students.alumni       Alumni / Alumni
+students.no_results   No students found. / Tiada pelajar dijumpai.
+students.added        Student profile added. / Profil pelajar ditambah.
+students.updated      Student profile updated. / Profil pelajar dikemaskini.
+students.deleted      Student profile deleted. / Profil pelajar dipadam.
+
+staff.title           Staff Accounts / Akaun Kakitangan
+staff.add             Add Staff / Tambah Kakitangan
+staff.no_results      No staff found. / Tiada kakitangan dijumpai.
+staff.added           Staff account created. / Akaun kakitangan dicipta.
+staff.updated         Staff account updated. / Akaun kakitangan dikemaskini.
+staff.deleted         Staff account deleted. / Akaun kakitangan dipadam.
+staff.cannot_delete_vip Cannot delete the VIP account. / Akaun VIP tidak boleh dipadam.
+
+schema.title_student  Student Form Schema / Skema Borang Pelajar
+schema.title_staff    Staff Form Schema / Skema Borang Kakitangan
+schema.add_field      Add Field / Tambah Medan
+schema.field_label_en Label (English) / Label (Inggeris)
+schema.field_label_ms Label (Malay) / Label (Melayu)
+schema.field_key      Field Key / Kunci Medan
+schema.field_type     Field Type / Jenis Medan
+schema.field_required Required / Wajib
+schema.field_options  Options (for select) / Pilihan (untuk select)
+schema.saved          Schema saved. / Skema disimpan.
+
+import.title          Import Students from CSV / Import Pelajar dari CSV
+import.download_tpl   Download Template / Muat Turun Templat
+import.choose_file    Choose CSV File / Pilih Fail CSV
+import.preview        Preview / Pratonton
+import.confirm        Confirm Import / Sahkan Import
+import.success        {n} profiles imported successfully. / {n} profil berjaya diimport.
+import.errors         {n} rows had errors. / {n} baris mempunyai ralat.
+
+export.selected       Export Selected ({n}) / Eksport Dipilih ({n})
+export.filtered       Export Filtered Results / Eksport Keputusan Ditapis
+export.all            Export All / Eksport Semua
+
+analytics.title       Analytics / Analitik
+analytics.total       Total Students / Jumlah Pelajar
+analytics.prospective Prospective / Bakal Pelajar
+analytics.current     Current / Semasa
+analytics.alumni      Alumni / Alumni
+analytics.added_this_month Added This Month / Ditambah Bulan Ini
+analytics.staff_count Total Staff / Jumlah Kakitangan
+analytics.recent_activity Recent Activity / Aktiviti Terkini
+analytics.imports_this_month CSV Imports This Month / Import CSV Bulan Ini
+
+account.profile       Profile / Profil
+account.change_pw     Change Password / Tukar Kata Laluan
+account.saved         Profile updated. / Profil dikemaskini.
+account.pw_changed    Password changed. / Kata laluan ditukar.
+account.pw_mismatch   Passwords do not match. / Kata laluan tidak sepadan.
+account.pw_wrong      Current password is incorrect. / Kata laluan semasa tidak tepat.
+account.pw_short      Password must be at least 8 characters. / Kata laluan mestilah sekurang-kurangnya 8 aksara.
+
+common.save           Save / Simpan
+common.cancel         Cancel / Batal
+common.edit           Edit / Edit
+common.delete         Delete / Padam
+common.view           View / Lihat
+common.confirm_delete Are you sure you want to delete this? / Adakah anda pasti untuk memadamnya?
+common.yes_delete     Yes, Delete / Ya, Padam
+common.back           Back / Kembali
+common.created_at     Created / Dicipta
+common.updated_at     Last Updated / Kemaskini Terakhir
+common.created_by     Added by / Ditambah oleh
+common.actions        Actions / Tindakan
+common.loading        Loading... / Memuatkan...
+common.page_of        Page {current} of {total} / Halaman {current} daripada {total}
+common.rows_per_page  Rows per page / Baris setiap halaman
+```
+
+---
+
+## 11. STUDENT LIST PAGE (`GET /students`)
+
+Route: `requireStaff`.
+
+### URL parameters (all optional, combinable)
+- `q` — free-text search across all `student_fields.value` entries for the student
+- `category` — filter by `students.category`: `prospective | current | alumni`
+- `field_{key}` — filter by any specific field key (e.g., `field_programme=BIT`)
+- `sort` — column key to sort by (default: `created_at`)
+- `dir` — `asc | desc` (default: `desc`)
+- `page` — page number (default: 1)
+- `per_page` — rows per page: 10, 25, 50, 100 (default: 25)
+
+### Page layout
+**Top bar:** Page title "Student Profiles" + "Add Student" button (primary) + "Import CSV" button (secondary).
+
+**Filter bar (collapsible on mobile):**
+- Search input (`q`)
+- Category dropdown
+- One dynamic dropdown per field in the schema that has `type: 'select'` (rendered from the current schema)
+- "Search" button + "Clear Filters" link
+
+**Results count line:** "Showing {x}–{y} of {z} students" with export buttons:
+- "Export Selected ({n})" — disabled until checkboxes selected
+- "Export Filtered" — exports current filtered/searched result set
+- "Export All" — exports all students regardless of filters
+
+**Table columns (in this order):**
+1. Checkbox (select-all in header)
+2. Photo (circular avatar 36px — show photo if uploaded, else initials from `full_name` or first field)
+3. Category badge (colour-coded)
+4. The first 4 fields from the current schema (dynamic — read schema, show first 4 `order`-sorted field labels as column headers, show corresponding `student_fields.value` in each cell)
+5. Created (date)
+6. Added By (user name)
+7. Actions: View · Edit · Delete
+
+**Pagination bar** below table.
+
+**Empty state:** Centred illustration placeholder + "No students found." message + "Add the first student" link if no filters are active.
+
+---
+
+## 12. ADD / EDIT STUDENT (`GET /students/add`, `GET /students/:id/edit`)
+
+Route: `requireStaff`.
+
+### Form rendering
+
+1. Load the current student schema from `form_schemas` where `schema_type = 'student'`.
+2. Parse `schema_json`.
+3. Sort fields by `order`.
+4. For each field, render the corresponding HTML input type:
+   - `text` / `email` / `tel` / `number` / `date` → `<input type="{type}">`
+   - `textarea` → `<textarea>`
+   - `select` → `<select>` with `<option>` for each entry in `field.options`
+   - `checkbox` → `<input type="checkbox">`
+5. Show labels in `req.session.lang` (`label_en` or `label_ms`).
+6. Show placeholders in `req.session.lang`.
+7. Mark required fields with `*`.
+8. Show validation errors per field inline below the input if `POST` returned errors.
+
+**Additional fixed fields (always present, not in schema):**
+- Category radio buttons: Prospective / Current / Alumni (required)
+- Photo upload: `<input type="file" accept="image/jpeg,image/png,image/webp">` (optional, max 2 MB)
+
+**Photo upload behaviour:** If a photo file is submitted, validate MIME type and size, save to `uploads/photos/{uuid}.{ext}` via multer. Store relative path in `students.photo`. If no photo submitted, keep existing photo on edit.
+
+### `POST /students` (add) / `POST /students/:id` (edit)
+
+1. Validate all required schema fields are present and non-empty.
+2. Validate category is one of the three valid values.
+3. On error: re-render form with inline errors and pre-filled values. Do not lose entered data.
+4. On success for add:
+   - Insert into `students` (category, photo, created_by = req.user.id).
+   - For each field key in the schema, insert into `student_fields` (student_id, field_key, value).
+   - Write audit_log: action `'student_add'`, entity `'student'`, entity_id = new id.
+   - Flash success message.
+   - Redirect to `/students/{id}` (view page).
+5. On success for edit:
+   - Update `students.category`, `students.photo`, `students.updated_by`, `students.updated_at`.
+   - For each field in the schema: `INSERT OR REPLACE INTO student_fields`.
+   - Write audit_log: action `'student_edit'`, entity `'student'`, entity_id.
+   - Flash success message.
+   - Redirect to `/students/{id}`.
+
+### `POST /students/:id/delete`
+
+Route: `requireStaff`.
+Deletes student row (CASCADE deletes all `student_fields` rows). Deletes photo file from disk if exists. Writes audit_log. Flash success. Redirect to `/students`.
+
+---
+
+## 13. VIEW STUDENT (`GET /students/:id`)
+
+Route: `requireStaff`.
+
+Read-only profile page. Layout:
+- Left column (1/3): Large circular photo (150px, initials fallback). Category badge. Created date. Added by. Last updated. Last updated by.
+- Right column (2/3): All schema fields displayed as label–value pairs in the current schema order. Empty values shown as "—".
+
+Action buttons (top right): "Edit" → `/students/{id}/edit`. "Delete" → POST confirm modal. "Export this profile" → `GET /students/{id}/export` (downloads single Excel file).
+
+---
+
+## 14. CSV IMPORT (`GET /students/import`, `POST /students/import`)
+
+Route: `requireStaff`.
+
+### Template download (`GET /students/import/template`)
+
+Generates and streams a CSV file with:
+- First row: header row with all field keys from the current student schema, plus `category` as the first column.
+- Second row: an example row with placeholder values.
+- Content-Disposition: `attachment; filename="student_import_template.csv"`
+
+### Upload page (`GET /students/import`)
+
+- Instruction text explaining the process.
+- "Download Template" button → `/students/import/template`.
+- File input: `<input type="file" accept=".csv">`.
+- "Upload and Preview" button.
+
+### Preview step (`POST /students/import` with action `'preview'`)
+
+1. Save uploaded file to `uploads/csv/{uuid}.csv` via multer.
+2. Parse with `papaparse` (header: true, skipEmptyLines: true).
+3. Validate each row:
+   - Required fields must be non-empty (per current schema).
+   - `category` must be one of `prospective | current | alumni`.
+   - Email format if `email` field exists.
+4. Show preview table:
+   - Valid rows highlighted in green.
+   - Invalid rows highlighted in red with per-cell error tooltips.
+   - Counts: "{x} rows ready to import, {y} rows have errors."
+5. "Confirm Import" button (only imports valid rows, skips errors) + "Cancel" link.
+6. Store temp file path in session for the confirm step.
+
+### Confirm step (`POST /students/import` with action `'confirm'`)
+
+1. Re-read and re-validate the temp file (do not trust session-only state).
+2. Begin `db.transaction`:
+   - For each valid row: insert into `students`, insert all fields into `student_fields`.
+3. Write to `import_logs`: total_rows, success_rows, error_rows, errors_json.
+4. Delete temp CSV file from disk.
+5. Write audit_log: action `'student_import'`, detail = `{success}/{total}`.
+6. Flash: "{n} profiles imported successfully. {m} rows skipped due to errors."
+7. Redirect to `/students`.
+
+---
+
+## 15. EXCEL EXPORT (`src/lib/export.js`)
+
+Use `exceljs` to generate `.xlsx` files. All export routes stream the file directly to the response (`res.attachment(filename)` + `workbook.xlsx.write(res)`).
+
+### Column order in exported file
+
+1. `id` (internal ID)
+2. `category` (Prospective / Current / Alumni — human-readable, translated)
+3. All schema fields in `order` sequence (column header = `label_en`)
+4. `created_at` (formatted as YYYY-MM-DD HH:MM)
+5. `created_by_name` (user name, joined from `users`)
+
+### Export routes
+
+- `GET /students/export/all` — exports all students, filename `students_all_{YYYYMMDD}.xlsx`
+- `GET /students/export/filtered?{same query params as list page}` — re-runs the same filter query used on the list page, exports matching rows, filename `students_filtered_{YYYYMMDD}.xlsx`
+- `POST /students/export/selected` — body: `{ ids: [1, 2, 3] }` (comma-separated IDs from checkbox selection), exports those specific rows, filename `students_selected_{YYYYMMDD}.xlsx`
+- `GET /students/:id/export` — single student profile, filename `student_{id}_{YYYYMMDD}.xlsx`
+
+All export routes: `requireStaff`. Write audit_log for each export action with export type and row count.
+
+---
+
+## 16. VIP — STAFF MANAGEMENT (`src/routes/vip.js`)
+
+All routes in this section: `requireVIP`.
+
+### `GET /vip/staff`
+
+Table of all staff accounts (role = 'staff') with columns: Photo, Name, Email, Position (from staff_fields), Active status, Last Login, Created, Actions (Edit / Deactivate / Delete).
+
+The VIP account itself is displayed at the top of the list as a non-editable row marked "VIP — You".
+
+"Add Staff" button → `/vip/staff/add`.
+
+### `GET /vip/staff/add` + `POST /vip/staff`
+
+Render the staff add form:
+
+1. Load staff schema from `form_schemas` where `schema_type = 'staff'`. Parse and render dynamically (same EJS partial used for students).
+2. Always append these fixed fields (not in schema, always rendered):
+   - Password (input type="password", required, min 8 chars)
+   - Confirm Password (input type="password", required)
+   - Active toggle (checkbox, default checked)
+
+`POST /vip/staff`:
+1. Validate all required schema fields.
+2. Validate passwords match and are ≥ 8 characters.
+3. Check email is unique in `users`.
+4. Hash password with bcryptjs.
+5. Insert into `users` with `role = 'staff'`, `active = 1 or 0`.
+6. Insert all other schema fields (name, phone, position, etc.) directly as columns or into a separate `staff_fields` table (see below).
+7. Write audit_log: action `'staff_add'`.
+8. Flash success. Redirect to `/vip/staff`.
+
+**Note:** For staff, the fields defined in the staff schema (except `email` which goes into `users.email` and `name` which goes into `users.name`) should be stored in a `staff_fields` EAV table identical in structure to `student_fields`, with `staff_id` referencing `users.id`.
+
+Add this table:
+```sql
+CREATE TABLE IF NOT EXISTS staff_fields (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  field_key TEXT NOT NULL,
+  value    TEXT,
+  UNIQUE(staff_id, field_key)
+);
+```
+
+### `GET /vip/staff/:id/edit` + `POST /vip/staff/:id`
+
+Same dynamic form as add. Password field shows: "Leave blank to keep current password." If password field is non-empty, validate and re-hash.
+
+Block editing `id = 1` (VIP): return 403.
+
+### `POST /vip/staff/:id/delete`
+
+Block deleting `id = 1`: flash error "Cannot delete the VIP account." and redirect.
+
+For staff: delete user row (CASCADE deletes `staff_fields`). Delete photo file from disk. Write audit_log. Flash success. Redirect to `/vip/staff`.
+
+### `POST /vip/staff/:id/toggle-active`
+
+Toggle `users.active` between 1 and 0. Block toggling `id = 1`. Write audit_log. Redirect back.
+
+---
+
+## 17. VIP — FORM SCHEMA EDITOR
+
+### `GET /vip/schema/student` — Student Form Schema Editor
+
+Route: `requireVIP`.
+
+**Page layout:**
+
+Top: Title "Student Form Schema" + "Save Schema" button (primary, submits the form) + "Add Field" button (opens inline form/modal to define a new field).
+
+**Field list (drag-to-reorder):** Each existing field is shown as a card with:
+- Drag handle icon (⠿) on the left
+- Field label (EN) — editable inline text input
+- Field label (MS) — editable inline text input
+- Field key — shown as read-only code tag (auto-generated from EN label on creation, snake_case)
+- Field type — dropdown: text / email / tel / number / date / textarea / select / checkbox
+- Required — toggle checkbox
+- Options editor (shown only when type = 'select'): list of option value+label(EN)+label(MS) pairs with add/remove buttons
+- Delete button (red, with confirmation) — removes field from the list
+
+**Drag-to-reorder:** Implemented in `public/js/app.js` using the HTML5 Drag and Drop API on the field cards. Dragging updates a hidden `order` value on each card. No external drag library.
+
+**Add Field inline form (shown below the list when "Add Field" is clicked):**
+- Label (EN) — text input (required)
+- Label (MS) — text input (required)
+- Field key — auto-generated from EN label (snake_case, shown read-only but editable), must be unique within the schema
+- Type — dropdown
+- Required — checkbox
+- Options — shown only if type = 'select'
+- "Add to Schema" button
+
+**Save behaviour (`POST /vip/schema/student`):**
+
+Accepts the full updated schema as a JSON body (serialised from the current UI state by `app.js` before form submission). Validates:
+- Each field has `key`, `label_en`, `label_ms`, `type`.
+- Keys are unique within the schema.
+- Keys contain only `[a-z0-9_]`.
+- Select fields have at least one option.
+
+On valid: update `form_schemas` row, write audit_log: `'schema_student_update'`. Flash success.
+
+**Important:** Saving a new schema does **not** delete existing `student_fields` data. If a field key is removed from the schema, its data remains in `student_fields` (orphaned but not deleted). If a new field key is added, existing students simply have no `student_fields` row for that key (display as "—").
+
+### `GET /vip/schema/staff` — Staff Form Schema Editor
+
+Identical layout and behaviour to the student schema editor. Acts on `form_schemas` where `schema_type = 'staff'`. Audit action: `'schema_staff_update'`.
+
+---
+
+## 18. ANALYTICS PAGE (`GET /analytics`)
+
+Route: `requireStaff`.
+
+Page title: "Analytics".
+
+### Stat cards row (top)
+
+Six `.stat-card` components in a responsive grid (3 per row on desktop, 2 on tablet, 1 on mobile):
+
+1. **Total Students** — `SELECT COUNT(*) FROM students`
+2. **Prospective** — `SELECT COUNT(*) FROM students WHERE category = 'prospective'`
+3. **Current** — `SELECT COUNT(*) FROM students WHERE category = 'current'`
+4. **Alumni** — `SELECT COUNT(*) FROM students WHERE category = 'alumni'`
+5. **Added This Month** — students with `created_at >= first day of current month`
+6. **Total Staff** — `SELECT COUNT(*) FROM users WHERE role = 'staff' AND active = 1`
+
+### Charts section
+
+**Chart 1 — Students by Category (Doughnut/Pie):**
+Pure CSS donut chart using conic-gradient (no chart library). Three segments: Prospective (blue) / Current (green) / Alumni (grey). Legend below with counts and percentages.
+
+**Chart 2 — Students Added Per Month (Bar chart):**
+Pure CSS bar chart. Last 12 months on the X axis. Bar height proportional to count. Data from: `SELECT strftime('%Y-%m', created_at) as month, COUNT(*) as count FROM students GROUP BY month ORDER BY month DESC LIMIT 12`.
+
+**Chart 3 — Category Distribution by Programme (Table chart):**
+If the student schema has a field with key `programme`: group students by programme + category, show as a table with programme name in the first column and three count columns (Prospective / Current / Alumni). If no `programme` field in schema, hide this chart.
+
+### Recent Activity section
+
+Last 20 `audit_log` entries, newest first. Columns: Date/Time, User, Action (translated to human-readable EN/MS string), Entity, Details. Paginated (10 per page).
+
+### CSV Imports section
+
+Last 10 `import_logs` entries. Columns: Date, Imported By (join to users), File, Total Rows, Success, Errors.
+
+---
+
+## 19. ACCOUNT MANAGEMENT (`src/routes/account.js`)
+
+Route: `requireStaff` (all roles).
+
+### `GET /account/profile` + `POST /account/profile`
+
+Form fields: Name (required), Photo upload (optional, max 2 MB, JPEG/PNG/WebP), Language preference (EN / MS radio buttons), Theme preference (Light / Dark radio buttons).
+
+On POST: validate, save `users.name`, `users.photo`, `users.lang`, `users.theme`. Write audit_log. Flash success.
+
+### `GET /account/password` + `POST /account/password`
+
+Separate page for password change to avoid accidental submission. Form: Current Password, New Password, Confirm New Password. Validation: current password correct (bcrypt compare), new passwords match, length ≥ 8. Write audit_log. Flash success.
+
+---
+
+## 20. NAVIGATION STRUCTURE
+
+### Sidebar links (for all authenticated users)
+
+```
+[ALFA logo]
+[User avatar + name + role badge]
+
+─── MAIN ───
+Students        → /students
+Analytics       → /analytics
+
+─── [VIP ONLY] ───
+Staff Accounts  → /vip/staff
+Student Form    → /vip/schema/student
+Staff Form      → /vip/schema/staff
+Settings        → /vip/settings
+
+─── ACCOUNT ───
+My Account      → /account/profile
+Change Password → /account/password
+Logout          → POST /logout
+```
+
+Non-VIP users do not see the VIP section at all in the sidebar.
+
+Active link: highlighted with `--color-primary` background and white text.
+
+---
+
+## 21. VIP SETTINGS (`GET /vip/settings`, `POST /vip/settings`)
+
+Route: `requireVIP`.
+
+Key-value settings stored in a `settings` table:
+
+```sql
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT
+);
+```
+
+Seed defaults:
+```
+app_name    = AUC Marketing Repository
+accent_colour = #a3232c
+```
+
+Settings page form fields:
+- Application Name (text input) — shown in browser tab title and top nav
+- Accent Colour (colour input `<input type="color">`) — updates `--color-primary` CSS variable. Applied via a `<style>` tag in `layout.ejs` reading the setting from DB.
+
+On POST: update settings table, write audit_log. Flash success. Redirect back.
+
+---
+
+## 22. SECURITY (`src/lib/security.js`)
+
+```javascript
+helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc:  ["'self'"],
+      scriptSrc:   ["'self'", "'unsafe-inline'"],
+      styleSrc:    ["'self'", "'unsafe-inline'"],
+      imgSrc:      ["'self'", "data:", "blob:"],
+      fontSrc:     ["'self'"],
+      connectSrc:  ["'self'"],
+      frameSrc:    ["'none'"],
+      objectSrc:   ["'none'"],
+      baseUri:     ["'self'"],
+      formAction:  ["'self'"]
+    }
+  },
+  crossOriginEmbedderPolicy: false
+})
+```
+
+**Rate limits:**
+- `loginLimiter`: 10 requests / 15 minutes per IP — applied only to `POST /login`
+- `writeLimiter`: 60 requests / minute per IP — applied to all non-GET routes
+
+**CSRF:** Use `csurf` middleware. Inject `_csrf` token into every EJS template via `res.locals.csrf`. All POST forms include `<input type="hidden" name="_csrf" value="<%= csrf %>">`. AJAX POST requests must include `X-CSRF-Token` header.
+
+**File serving for uploaded photos:** Serve `uploads/photos/` under a protected route `GET /uploads/photos/:filename` that requires `requireStaff` before calling `res.sendFile`. Do not serve the uploads directory as a static folder directly.
+
+---
+
+## 23. SERVER ENTRY POINT (`src/server.js`)
+
+Startup sequence:
+1. `require('dotenv').config()`
+2. Open `better-sqlite3` (`data/mkt.db`), run `db.pragma('journal_mode = WAL')`, call `initSchema()` from `db.js`
+3. Open session store (connect-sqlite3 pointing to `data/sessions.db`)
+4. Create Express app
+5. Apply `helmet`, `express.urlencoded`, `express.json`
+6. Apply `express-session`
+7. Apply `csurf`
+8. Apply `loadUser` globally (skip `/login`, `/logout`, `/lang`, `/static`)
+9. Set `res.locals` defaults (lang, t, csrf, flash) via global middleware
+10. Mount routes: auth, vip, students, analytics, account
+11. `POST /lang` handler
+12. 404 handler → render `views/404.ejs`
+13. 500 handler → render `views/500.ejs`
+14. Call `seed()` from `seed.js` if users table is empty
+15. `app.listen(process.env.PORT || 4000)`
+
+---
+
+## 24. ENVIRONMENT VARIABLES
+
+```
+PORT=4000
+SESSION_SECRET=change_this_in_production_to_a_long_random_string
+NODE_ENV=development
+```
+
+No external service dependencies. No SMTP required. No API keys required. The application runs fully offline with only these three variables.
+
+---
+
+## 25. PACKAGE.JSON
+
+```json
+{
+  "name": "auc-mkt",
+  "version": "1.0.0",
+  "description": "AUC Marketing Department Student Repository",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev":   "node --watch src/server.js"
+  },
+  "dependencies": {
+    "better-sqlite3":    "^9.4.3",
+    "bcryptjs":          "^2.4.3",
+    "connect-sqlite3":   "^0.9.13",
+    "csurf":             "^1.11.0",
+    "dotenv":            "^16.4.5",
+    "ejs":               "^3.1.9",
+    "exceljs":           "^4.4.0",
+    "express":           "^5.0.0",
+    "express-rate-limit":"^7.1.5",
+    "express-session":   "^1.17.3",
+    "helmet":            "^7.1.0",
+    "multer":            "^1.4.5-lts.1",
+    "papaparse":         "^5.4.1"
+  }
+}
+```
+
+---
+
+## 26. IMPLEMENTATION CONSTRAINTS
+
+1. **The VIP account (`id = 1`) is indestructible.** Every delete, deactivate, and role-change route handler must check `if (targetId == 1)` and return an error before touching the database.
+
+2. **Schema changes are non-destructive.** Removing a field from the student schema must not delete any `student_fields` data. Adding a field simply means existing students show "—" for that field.
+
+3. **The add/edit student form is always rendered from the live schema in the database.** There is no hardcoded form. If the VIP changes the schema, the next time any user opens the add/edit form they see the new fields.
+
+4. **CSV import must complete inside a single `db.transaction`.** Either all valid rows are committed or none are (on unexpected error). Invalid rows are always skipped individually.
+
+5. **All file uploads are served through authenticated routes.** No file in `uploads/` is accessible without a valid session and `requireStaff`.
+
+6. **All SQL queries use parameterised statements.** No string interpolation of user input into SQL at any point.
+
+7. **Flash messages are stored in `req.session.flash`, read once, then cleared.** Use the `req.flashMsg(type, text)` helper defined in `render.js`.
+
+8. **The application runs on port 4000 by default** to avoid conflict with the main AUC-MP platform on port 5000.
+
+9. **No pagination library.** Implement pagination manually with `LIMIT` and `OFFSET` in SQL queries. Render page number links in the template.
+
+10. **The drag-to-reorder schema editor must work without any external drag-and-drop library.** Use the native HTML5 `draggable` attribute and `dragstart`, `dragover`, `drop` events in `public/js/app.js`.
+
+---
+
+## 27. LAUNCH CHECKLIST
+
+When the implementation is complete, verify the following before handoff:
+
+1. `npm install` completes without errors.
+2. `npm start` starts the server on port 4000, creates `data/mkt.db` and `data/sessions.db` automatically, and seeds the VIP account.
+3. Visiting `http://localhost:4000/login` shows the login page in English with a language toggle.
+4. Switching to Bahasa Malaysia from the login page persists through subsequent navigation.
+5. Login with `director@alfa.edu.my / Director@2026` redirects to `/students`.
+6. The sidebar shows the VIP-only section (Staff Accounts, Student Form, Staff Form, Settings).
+7. "Add Student" → the dynamic form renders all 11 default fields + Category + Photo.
+8. Saving a student profile creates rows in both `students` and `student_fields`.
+9. The VIP can add a new custom field via `/vip/schema/student` and the field appears immediately on the add/edit student form.
+10. CSV import: downloading the template produces headers matching the current schema; uploading a valid CSV with 3 rows imports all 3 and shows them in the student list.
+11. Export: "Export All" produces a `.xlsx` file with one row per student and one column per schema field.
+12. A newly created Staff account can log in, add/edit/view students, and export, but cannot see `/vip/*` routes (returns 403).
+13. Attempting to delete the VIP account returns an error.
+14. Dark mode toggle persists across page navigation and after re-login.
+15. All 15 key translation strings render correctly in both EN and MS.

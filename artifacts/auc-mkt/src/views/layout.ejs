@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="<%= lang %>" data-theme="<%= user && user.theme === 'dark' ? 'dark' : 'light' %>">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title + ' — ' : '' %><%= appName %></title>
+  <link rel="stylesheet" href="/css/app.css">
+  <% if (accentColour && accentColour !== '#a3232c') { %>
+  <style>:root { --color-primary: <%= accentColour %>; --color-primary-dark: <%= accentColour %>; }</style>
+  <% } %>
+</head>
+<body>
+  <div class="app-shell">
+    <%- include('partials/sidebar') %>
+    <div class="main-area">
+      <%- include('partials/topnav') %>
+      <main class="main-content">
+        <%- include('partials/flash') %>
+        <%- body %>
+      </main>
+    </div>
+  </div>
+  <script src="/js/app.js"></script>
+</body>
+</html>

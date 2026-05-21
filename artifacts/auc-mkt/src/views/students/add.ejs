@@ -1,0 +1,64 @@
+<div class="page-header">
+  <h2><%= t('students.add') %></h2>
+  <a href="/students" class="btn btn-ghost"><%= t('common.back') %></a>
+</div>
+
+<div class="card" style="max-width:700px">
+  <div class="card-body">
+    <form method="POST" action="/students" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+      <!-- Category -->
+      <div class="form-group">
+        <label class="form-label"><%= t('students.category') %> <span class="required">*</span></label>
+        <div class="radio-group">
+          <% for (const cat of ['prospective','current','alumni']) { %>
+          <label class="radio-label">
+            <input type="radio" name="category" value="<%= cat %>" <%= (values.category === cat) ? 'checked' : '' %> required>
+            <span class="badge badge-<%= cat === 'prospective' ? 'info' : cat === 'current' ? 'success' : 'muted' %>"><%= t('students.' + cat) %></span>
+          </label>
+          <% } %>
+        </div>
+        <% if (errors.category) { %><div class="form-error"><%= errors.category %></div><% } %>
+      </div>
+
+      <!-- Photo -->
+      <div class="form-group">
+        <label class="form-label"><%= t('common.photo') %></label>
+        <input type="file" name="photo" class="form-input" accept="image/jpeg,image/png,image/webp">
+        <small class="text-muted">Max 2 MB. JPEG, PNG, or WebP.</small>
+      </div>
+
+      <!-- Schema fields -->
+      <% for (const field of schema) { %>
+      <div class="form-group">
+        <label class="form-label" for="f_<%= field.key %>">
+          <%= field['label_' + lang] || field.label_en %>
+          <% if (field.required) { %><span class="required">*</span><% } %>
+        </label>
+        <% const val = values[field.key] || ''; %>
+        <% if (field.type === 'textarea') { %>
+          <textarea id="f_<%= field.key %>" name="<%= field.key %>" class="form-textarea" placeholder="<%= field['placeholder_' + lang] || field.placeholder_en || '' %>"><%= val %></textarea>
+        <% } else if (field.type === 'select') { %>
+          <select id="f_<%= field.key %>" name="<%= field.key %>" class="form-select">
+            <option value=""></option>
+            <% for (const opt of (field.options || [])) { %>
+            <option value="<%= opt.value %>" <%= val === opt.value ? 'selected' : '' %>><%= opt['label_' + lang] || opt.label_en %></option>
+            <% } %>
+          </select>
+        <% } else if (field.type === 'checkbox') { %>
+          <input type="checkbox" id="f_<%= field.key %>" name="<%= field.key %>" value="1" <%= val === '1' ? 'checked' : '' %>>
+        <% } else { %>
+          <input type="<%= field.type %>" id="f_<%= field.key %>" name="<%= field.key %>" class="form-input" value="<%= val %>" placeholder="<%= field['placeholder_' + lang] || field.placeholder_en || '' %>" <%= field.required ? 'required' : '' %>>
+        <% } %>
+        <% if (errors[field.key]) { %><div class="form-error"><%= errors[field.key] %></div><% } %>
+      </div>
+      <% } %>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><%= t('common.save') %></button>
+        <a href="/students" class="btn btn-secondary"><%= t('common.cancel') %></a>
+      </div>
+    </form>
+  </div>
+</div>

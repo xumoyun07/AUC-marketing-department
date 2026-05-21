@@ -1,0 +1,71 @@
+<div class="page-header">
+  <h2><%= t('import.title') %></h2>
+  <a href="/students" class="btn btn-ghost"><%= t('common.back') %></a>
+</div>
+
+<% if (!previewRows) { %>
+<div class="card" style="max-width:600px">
+  <div class="card-body">
+    <p style="margin-bottom:1rem">Download the CSV template, fill it in, then upload it here to import students in bulk.</p>
+    <a href="/students/import/template" class="btn btn-secondary" style="margin-bottom:1.5rem"><%= t('import.download_tpl') %></a>
+    <hr style="margin-bottom:1.5rem">
+    <form method="POST" action="/students/import" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="action" value="preview">
+      <div class="form-group">
+        <label class="form-label"><%= t('import.choose_file') %></label>
+        <input type="file" name="csv_file" class="form-input" accept=".csv" required>
+      </div>
+      <button type="submit" class="btn btn-primary"><%= t('import.preview') %></button>
+    </form>
+  </div>
+</div>
+<% } else { %>
+<div class="card">
+  <div class="card-header">
+    <h3>Preview</h3>
+    <div>
+      <span class="badge badge-success"><%= validCount %> valid</span>
+      <span class="badge badge-danger"><%= invalidCount %> invalid</span>
+    </div>
+  </div>
+  <div class="card-body" style="overflow-x:auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Status</th>
+          <% for (const h of previewHeaders) { %><th><%= h %></th><% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const row of previewRows) { %>
+        <tr class="<%= row.valid ? 'row-valid' : 'row-invalid' %>">
+          <td><%= row.rowIndex %></td>
+          <td>
+            <% if (row.valid) { %>
+              <span class="badge badge-success">OK</span>
+            <% } else { %>
+              <span class="badge badge-danger">Error</span>
+            <% } %>
+          </td>
+          <% for (const h of previewHeaders) { %>
+          <td title="<%= row.errors[h] || '' %>" class="<%= row.errors[h] ? 'cell-error' : '' %>">
+            <%= row.data[h] || '' %>
+          </td>
+          <% } %>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer">
+    <form method="POST" action="/students/import" style="display:inline">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="action" value="confirm">
+      <button type="submit" class="btn btn-primary"><%= t('import.confirm') %> (<%= validCount %> rows)</button>
+    </form>
+    <a href="/students/import" class="btn btn-ghost"><%= t('common.cancel') %></a>
+  </div>
+</div>
+<% } %>

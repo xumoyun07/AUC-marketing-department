@@ -1,0 +1,22 @@
+kind = "web"
+previewPath = "/"
+title = "AUC-MKT"
+version = "1.0.0"
+id = "artifacts/auc-mkt"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19965
+
+[services.development]
+run = "pnpm --filter @workspace/auc-mkt run dev"
+
+[services.env]
+PORT = "19965"
+NODE_ENV = "development"

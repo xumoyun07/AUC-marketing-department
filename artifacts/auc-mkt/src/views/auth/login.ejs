@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="<%= lang %>" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= t('auth.sign_in') %> — <%= appName %></title>
+  <link rel="stylesheet" href="/css/app.css">
+  <% if (accentColour && accentColour !== '#a3232c') { %>
+  <style>:root { --color-primary: <%= accentColour %>; --color-primary-dark: <%= accentColour %>; }</style>
+  <% } %>
+</head>
+<body class="login-page">
+  <div class="login-shell">
+    <!-- Brand panel -->
+    <div class="login-brand">
+      <div class="login-brand-inner">
+        <div class="login-logo">
+          <div class="logo-mark-large">AUC</div>
+        </div>
+        <h2 class="login-brand-title"><%= appName %></h2>
+        <p class="login-brand-sub"><%= t('auth.tagline') %></p>
+        <p class="login-brand-address">13, Persiaran Kewajipan, USJ 1<br>47600 Subang Jaya, Selangor</p>
+      </div>
+    </div>
+    <!-- Sign in panel -->
+    <div class="login-form-panel">
+      <div class="login-form-inner">
+        <!-- Lang toggle -->
+        <div class="login-lang">
+          <form method="POST" action="/lang">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button type="submit" name="lang" value="<%= lang === 'en' ? 'ms' : 'en' %>" class="btn btn-ghost btn-sm">
+              <%= lang === 'en' ? 'Bahasa Malaysia' : 'English' %>
+            </button>
+          </form>
+        </div>
+
+        <h1 class="login-title"><%= t('auth.sign_in') %></h1>
+        <p class="login-subtitle"><%= appName %></p>
+
+        <% if (flash && flash.error) { %>
+          <div class="alert alert-error" style="margin-bottom:1rem"><%= flash.error %></div>
+        <% } %>
+        <% if (inactive) { %>
+          <div class="alert alert-error" style="margin-bottom:1rem"><%= t('auth.inactive') %></div>
+        <% } %>
+
+        <form method="POST" action="/login" class="login-form-fields">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="form-group">
+            <label class="form-label" for="email"><%= t('auth.email') %></label>
+            <input type="email" id="email" name="email" class="form-input" placeholder="director@alfa.edu.my" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="password"><%= t('auth.password') %></label>
+            <input type="password" id="password" name="password" class="form-input" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block"><%= t('auth.sign_in') %></button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script src="/js/app.js"></script>
+</body>
+</html>
