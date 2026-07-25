@@ -1,0 +1,127 @@
+@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Georgia", "Crimson Pro", serif;
+  --font-sans: "Calibri", "Candara", "Segoe UI", Optima, Arial, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+
+  --color-primary-navy: #A91D22;
+  --color-secondary-blue: #D32F2F;
+  --color-mid-blue: #EF4444;
+  --color-surface-blue: #FFF3F3;
+  --color-gold: #B8760A;
+  --color-success-green: #186B38;
+  --color-danger-crimson: #B02020;
+  --color-warning-amber: #F59E0B;
+  --color-text-primary: #1A2733;
+  --color-text-muted: #556070;
+  --color-border-color: #E8D5D5;
+  --color-row-alt: #FFF8F8;
+  --color-code-bg: #EEF2F7;
+}
+
+@layer utilities {
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes slideIn {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .animate-slide-in {
+    animation: slideIn 0.2s cubic-bezier(0, 0, 0.2, 1) forwards;
+  }
+}
+
+/* Custom styles supporting the VIP Portal specification */
+body {
+  background-color: #FFF3F3;
+  font-family: "Calibri", "Candara", "Segoe UI", Optima, Arial, sans-serif;
+  color: #1A2733;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Base custom shadows for precision elevations */
+.shadow-lvl0 {
+  box-shadow: none !important;
+}
+
+.shadow-lvl1 {
+  box-shadow: 0 2px 8px rgba(40, 20, 20, 0.08) !important;
+}
+
+.shadow-lvl2 {
+  box-shadow: 0 4px 16px rgba(40, 20, 20, 0.12) !important;
+}
+
+.shadow-lvl3 {
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.20) !important;
+}
+
+/* Beautiful Customizable Scrollbars */
+
+/* Firefox */
+html, body, * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-color, #E8D5D5) transparent;
+}
+
+/* Chrome, Edge, and Safari */
+::-webkit-scrollbar {
+  width: 8px; /* slim and elegant vertical scrollbar */
+  height: 8px; /* slim horizontal scrollbar */
+}
+
+::-webkit-scrollbar-track {
+  background: transparent; /* invisible track for a clean, borderless appearance */
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-color, #E8D5D5);
+  border-radius: 9999px; /* pristine rounded pill shape */
+  border: 2px solid transparent; /* creates a floating card/gutter look */
+  background-clip: padding-box; /* clips background to show the floating margin */
+  transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-primary-navy, #A91D22); /* transitions to theme primary crimson on hover */
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-secondary-blue, #D32F2F); /* active interaction visual feedback */
+}
+
+/* Slightly darken scrollbar track of containers on intent */
+::-webkit-scrollbar-track:hover {
+  background-color: rgba(232, 213, 213, 0.2);
+}
+
+/* Smooth continuous scrolling behaviour */
+html {
+  scroll-behavior: smooth;
+}
+
+
+
+
+
+
